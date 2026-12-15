@@ -57,9 +57,11 @@ Status: done
 ### 4. Tooltip locator and parser
 Status: open
 
-- Intent: find the tooltip box in a frame from its pixels (a darkened, bordered rectangle; OCR line
-  chains miss dim lines and cut a third of the boxes short), then OCR lines and colour to an item
-  record; unmatched lines go to the review list.
+- Built: `src/deckard/tooltip.py` finds a tooltip by its one-pixel grey frame and the divider above
+  the click hints; it finds all 33 framed tooltips in the samples, about 120 ms per frame.
+- Open: tooltips without click hints (3 of 36 sample tooltips) are drawn without a frame and are not
+  found.
+- Intent: OCR lines and colour to an item record; unmatched lines go to the review list.
 - Check: the locator's box holds every tooltip line on all tooltip screenshots; `uv run pytest
   tests/test_parser.py` passes on every sample tooltip.
 
