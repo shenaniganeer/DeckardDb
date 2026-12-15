@@ -66,3 +66,10 @@ character; items read after it belong to that character. Shared stash tabs belon
 
 Online, offline, ladder, non-ladder, hardcore and softcore keep separate stashes the screen does not
 always name. The app shows the current realm.
+
+## Tooltips with no frame are found by their darkening, checked against empty-panel screenshots (2026-12-15, User)
+
+The game draws a tooltip's frame inconsistently, and no setting controls it, so a frameless method
+is required. The frame finder stays the first check. The panel art is told apart from a tooltip
+edge by position, using a screenshot of each panel with no tooltip (`samples/references`). A
+tooltip the method cannot place is reported unlocated, never given a guessed box.

@@ -1,18 +1,22 @@
 import json
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from deckard import tooltip
 
 
-def test_finds_every_framed_tooltip(samples):
-    """Expected boxes were checked by eye; a screen listed with no box has no framed tooltip."""
+def test_finds_every_tooltip(samples):
+    """Expected boxes were checked by eye, framed and frameless; a screen listed with no box has no
+    tooltip."""
     expected = json.loads((samples / "expected" / "tooltips.json").read_text(encoding="utf-8"))
+    refs = tooltip.load_references(samples / "references")
     wrong = {}
     for shot, boxes in expected.items():
         rgb = np.asarray(Image.open(samples / "screens" / f"{shot}.png").convert("RGB"))
-        got = sorted([t.left, t.top, t.right, t.bottom, t.body_bottom] for t in tooltip.find(rgb))
+        got = sorted([t.left, t.top, t.right, t.bottom, t.body_bottom]
+                     for t in tooltip.find(rgb, refs))
         if got != sorted(boxes):
             wrong[shot] = got
     assert not wrong, f"boxes differ from samples/expected/tooltips.json: {wrong}"
@@ -20,3 +24,9 @@ def test_finds_every_framed_tooltip(samples):
 
 def test_no_frame_no_tooltip():
     assert tooltip.find(np.zeros((300, 400, 3), np.uint8)) == []
+
+
+def test_frame_size_must_match_references():
+    refs = {"panel": np.zeros((300, 400), np.float32)}
+    with pytest.raises(ValueError, match="400x300"):
+        tooltip.find(np.zeros((200, 400, 3), np.uint8), refs)
