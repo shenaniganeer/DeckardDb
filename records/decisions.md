@@ -16,9 +16,16 @@ detect an open panel (inventory, stash, character sheet), and grabs and parses t
 a panel is open and the image is still. Nothing runs between panels. Basis: continuous full-screen
 analysis costs CPU during play; a key per item costs hundreds of presses per stash.
 
-## The toggle key is Scroll Lock or Pause (2026-12-15, User)
+## The toggle key is Scroll Lock (2026-12-15, User)
 
 The game also receives the key, so it must be one D2R leaves unbound. The app never sends keys.
+The key is a setting in the app's settings file.
+
+## SQLite holds the item records and the state file is generated from it (2026-12-15, User)
+
+`deckard_state.md` is rewritten from the database after every change and is never edited in place.
+Basis: replacing a stash tab's items in a pipe-delimited file breaks easily; SQLite ships with
+Python.
 
 ## Tooltips are read by Windows OCR and a rules parser checked against game item tables (2026-12-15, User)
 
