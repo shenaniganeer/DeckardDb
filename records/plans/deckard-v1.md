@@ -18,7 +18,7 @@ and characters, and answers game questions through Gemini on a portal page.
   stored. A line matching no table entry goes to a review list with its screenshot.
 - **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item).
   `deckard_state.md` is generated from it: pipe-delimited lines in D2R shorthand, the context the
-  chat sends. Open question for the user; step 6 waits on it.
+  chat sends; never edited in place.
 - **Identity.** An item is the same item when its parsed text, realm, container and cell match.
 - **Chat.** A portal topic page posts to a server route that sends the question,
   `deckard_state.md` and a D2R system prompt to Gemini. The key lives in `.env`, read only by the
@@ -32,6 +32,8 @@ Status: blocked by the user's screenshots, resolution and UI scale
 - Intent: golden fixtures under `tests/fixtures/` — tooltips of each rarity, runes, ethereal and
   socketed bases, a character sheet, an open stash — each with its expected parse.
 - Check: every fixture image has an expected-parse file beside it.
+- Unknown: whether `mss` captures D2R in exclusive fullscreen; the user's screenshots are taken in
+  their usual display mode, and step 5 tests an `mss` grab in it.
 
 ### 2. Choose the reference item tables
 Status: open
@@ -61,7 +63,7 @@ Status: blocked by step 1
   screenshot.
 
 ### 6. Store, stash tab completeness and the generated state file
-Status: blocked by the store question (SQLite as source of truth)
+Status: open
 
 - Intent: items keyed by realm, character, container, tab and cell; a fully read tab replaces its
   stored items; the state file is regenerated on each change.
