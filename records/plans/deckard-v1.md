@@ -1,22 +1,25 @@
 # DeckardDb first version
 
-Status: nothing built. Rulings: [records/decisions.md](../decisions.md).
+Status: project scaffold and the sample capture tool (`src/deckard/snap.py`) built. Rulings:
+[records/decisions.md](../decisions.md).
 
 A Windows Python app that reads D2R panels from the screen while armed, keeps the account's items
 and characters, and answers game questions through Gemini on a portal page.
 
 ## Design
 
-- **Runtime.** Python 3.12, managed by `uv`; one process started by the user, which exits on quit.
+- **Runtime.** Python 3.11 or later, managed by `uv`; one process started by the user, which exits on quit.
   Packages: `mss` (capture), `pynput` (toggle key, listen only), `winrt` Windows OCR bindings,
   `google-genai` (chat). Nothing else runs in the background.
 - **Capture loop.** While armed: sample anchor pixels of each panel per tick; on an open, still
   panel grab the frame, crop the tooltip box, OCR it. Layout anchors are per resolution and UI
-  scale, in a data file.
+  scale, in a data file. Every grab is the D2R window's client area only, located through the
+  Win32 window API (`src/deckard/window.py`); the user runs two monitors.
 - **Parser.** OCR lines plus text colour → item record (name, base, rarity, eth, sockets, variable
   rolls). Fixed stats of uniques, sets and runewords come from the reference tables and are not
   stored. A line matching no table entry goes to a review list with its screenshot.
-- **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item).
+- **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item,
+  quantity). The stash has Gems, Materials and Runes tabs whose cells hold stacks with a count.
   `deckard_state.md` is generated from it: pipe-delimited lines in D2R shorthand, the context the
   chat sends; never edited in place.
 - **Identity.** An item is the same item when its parsed text, realm, container and cell match.
@@ -27,13 +30,13 @@ and characters, and answers game questions through Gemini on a portal page.
 ## Steps
 
 ### 1. Collect test screenshots
-Status: blocked by the user's screenshots, resolution and UI scale
+Status: blocked by the user's screenshots, taken with `uv run deckard-snap --out <folder>`
 
 - Intent: golden fixtures under `tests/fixtures/` — tooltips of each rarity, runes, ethereal and
-  socketed bases, a character sheet, an open stash — each with its expected parse.
+  socketed bases, a character sheet, an open stash, a stacked Gems or Runes tab — each with its
+  expected parse.
 - Check: every fixture image has an expected-parse file beside it.
-- Unknown: whether `mss` captures D2R in exclusive fullscreen; the user's screenshots are taken in
-  their usual display mode, and step 5 tests an `mss` grab in it.
+- Known: an `mss` grab of the user's D2R window at 2560x1440 returns the game image, not black.
 
 ### 2. Choose the reference item tables
 Status: open
@@ -43,7 +46,7 @@ Status: open
 - Check: the ruling is in `records/decisions.md`.
 
 ### 3. Scaffold the project and its test gate
-Status: open
+Status: done
 
 - Intent: `uv` project with `pytest`, declared as `[closeout] gates` in `turbine.toml`.
 - Check: `uv run pytest` exits 0.

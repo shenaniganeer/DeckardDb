@@ -3,5 +3,6 @@
 [layout]
 kind = "plain"
 
-# [closeout]
-# gates = [...]   # set once the project has a test command; /retire runs it before a PR
+[closeout]
+gates = ["uv", "run", "pytest", "-q"]
+gates-json = false

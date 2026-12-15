@@ -1,0 +1,25 @@
+[project]
+name = "deckard-db"
+version = "0.1.0"
+description = "Reads Diablo II: Resurrected panels from the screen and keeps an item database."
+requires-python = ">=3.11"
+dependencies = [
+    "mss>=9",
+    "pynput>=1.7",
+]
+
+[project.scripts]
+deckard-snap = "deckard.snap:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deckard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
