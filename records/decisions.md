@@ -33,6 +33,13 @@ Text colour gives rarity; each stat line is matched to the item tables and an im
 reported, never stored. Basis: deterministic, fast, no GPU load beside D2R and no background model
 server.
 
+## Item tables come from blizzhackers/d2data, pinned to one commit (2026-12-15, User)
+
+The parser takes stat wording, roll ranges and item definitions from
+https://github.com/blizzhackers/d2data at a pinned commit; the pin moves after each game patch.
+Basis: current with the latest patch, MIT-licensed code, and no extraction from the user's own
+game files.
+
 ## Parsing is local and only chat questions go to Gemini (2026-12-15, User)
 
 Game conversations and queries run on Gemini; development runs in Claude.
