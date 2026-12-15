@@ -1,0 +1,10 @@
+{
+  "enabledPlugins": {
+    "turbine@turbine-live": true
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "turbinew run statusline",
+    "padding": 1
+  }
+}

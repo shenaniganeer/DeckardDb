@@ -1,0 +1,5 @@
+.claude/worktrees/
+.claude/settings.local.json
+.turbine/handoff-docs/
+records/docket/INDEX.md
+docket.html
