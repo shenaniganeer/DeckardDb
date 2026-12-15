@@ -58,9 +58,10 @@ Status: done
 Status: open
 
 - Built: `src/deckard/tooltip.py` finds a tooltip by its one-pixel grey frame and the divider above
-  the click hints; it finds all 33 framed tooltips in the samples, about 120 ms per frame.
-- Open: tooltips without click hints (3 of 36 sample tooltips) are drawn without a frame and are not
-  found.
+  the click hints (about 120 ms per frame), then finds frameless tooltips by their darkening
+  (about 1 s per frame). Every tooltip in `samples/expected/tooltips.json`, framed and frameless,
+  is found, with no false box; method in `docs/tooltip.md`.
+- Open: bring the frameless pass toward 0.5 s per frame.
 - Intent: OCR lines and colour to an item record; unmatched lines go to the review list.
 - Check: the locator's box holds every tooltip line on all tooltip screenshots; `uv run pytest
   tests/test_parser.py` passes on every sample tooltip.

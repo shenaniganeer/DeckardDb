@@ -1,12 +1,17 @@
-"""Finds item tooltips in a D2R frame by their one-pixel neutral grey frame.
+"""Finds item tooltips in a D2R frame.
 
-A framed tooltip has a top and bottom border, a left and right border, and one divider row above
-the click hints. Some tooltips are drawn with no frame; `find` does not return those.
+A framed tooltip has a one-pixel neutral grey top and bottom border, a left and right border, and
+one divider row above the click hints. A tooltip drawn with no frame is found by the darkening it
+lays over the panel, checked against a screenshot of the same panel with no tooltip
+(method: docs/tooltip.md).
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 # The frame measured (99, 99, 99) on every framed tooltip in the 2560x1440 samples.
 GREY_LO, GREY_HI = 80, 120
@@ -39,8 +44,34 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int, int]]:
     return out
 
 
-def find(rgb: np.ndarray) -> list[Tooltip]:
-    """Framed tooltips in an H x W x 3 uint8 frame."""
+def find(rgb: np.ndarray, references: dict[str, np.ndarray] | None = None) -> list[Tooltip]:
+    """Tooltips in an H x W x 3 uint8 frame: framed ones, then, given `references` from
+    `load_references`, frameless ones that overlap no framed one. A frameless tooltip's box is its
+    outermost darkened pixel on each side, and its `body_bottom` is its bottom."""
+    framed = _framed(rgb)
+    if references is None:
+        return framed
+    out = list(framed)
+    for l, t, r, b in _frameless(rgb, references):
+        if not any(l <= f.right and f.left <= r and t <= f.bottom and f.top <= b for f in framed):
+            out.append(Tooltip(l, t, r, b, b))
+    return out
+
+
+def load_references(folder: Path) -> dict[str, np.ndarray]:
+    """Brightness (channel mean, H x W float32) of each screenshot of an empty panel in `folder`,
+    by file stem."""
+    refs = {p.stem: _brightness(np.asarray(Image.open(p).convert("RGB")))
+            for p in sorted(folder.glob("*.png"))}
+    if not refs:
+        raise FileNotFoundError(f"no reference screenshots in {folder}")
+    shapes = {name: r.shape for name, r in refs.items()}
+    if len(set(shapes.values())) > 1:
+        raise ValueError(f"reference screenshots differ in size: {shapes}")
+    return refs
+
+
+def _framed(rgb: np.ndarray) -> list[Tooltip]:
     a = rgb.astype(np.int16)
     spread = a.max(2) - a.min(2)
     grey = (spread <= MAX_SPREAD) & (a[..., 0] >= GREY_LO) & (a[..., 0] <= GREY_HI)
@@ -65,3 +96,194 @@ def find(rgb: np.ndarray) -> list[Tooltip]:
             if key not in found or top > found[key].top:
                 found[key] = Tooltip(x, top, right, y, inner[0] if inner else y)
     return list(found.values())
+
+
+# Frameless tooltips. Brightness is the channel mean; a tooltip scales what is under it by 0.47.
+DARK_LO, DARK_HI = 0.36, 0.60  # frame/reference, or inside/outside across an edge: darkened
+NO_EDGE = 0.80                 # inside/outside at or above this: no edge between the pixels
+MIN_OUT = 40                   # outside brightness below this says nothing about an edge
+WIN, WIN_MATCH = 48, 6         # px window along a line; edge matches it needs to count as edge
+MIN_RUN = 50                   # px of windowed edge a line needs to be a candidate side
+MIN_MATCH, PURITY = 20, 0.75   # a side: edge matches along it, and their share of match+contra
+MIN_H = 60                     # px between top and bottom
+REACH = 200                    # px a top or bottom may lie beyond the side lines' edge runs
+REF_MIN, SAME = 30, 0.06       # reference brightness that can be compared; |frame/ref - 1| unchanged
+BAND = 8                       # px strip just inside and just outside each side
+MIN_CMP, INSIDE_DARK = 200, 0.85   # interior: comparable pixels, and the darkened share of them
+STRIP_MIN, STRIP_FRAC = 40, 0.65   # a strip: comparable pixels to decide, and the share it needs
+NEAR = 3                       # px; boxes this close are one tooltip, the largest kept
+SNAP, SNAP_MIN = 4, 20         # px a side may move to the reference's edge; comparable px a line needs
+
+
+def _brightness(rgb: np.ndarray) -> np.ndarray:
+    return rgb.astype(np.float32).mean(2)
+
+
+def _integral(a: np.ndarray) -> np.ndarray:
+    s = np.zeros((a.shape[0] + 1, a.shape[1] + 1), np.int32)
+    s[1:, 1:] = np.cumsum(np.cumsum(a, 0, dtype=np.int32), 1, dtype=np.int32)
+    return s
+
+
+def _rect(s: np.ndarray, l, t, r, b):
+    """Sum over rows t..b and columns l..r inclusive, clipped to the frame; scalars or arrays."""
+    H, W = s.shape[0] - 1, s.shape[1] - 1
+    l, r = np.clip(l, 0, W), np.clip(r, -1, W - 1)
+    t, b = np.clip(t, 0, H), np.clip(b, -1, H - 1)
+    v = s[b + 1, r + 1] - s[t, r + 1] - s[b + 1, l] + s[t, l]
+    return np.where((r >= l) & (b >= t), v, 0)
+
+
+@dataclass
+class _Edges:
+    """Edge evidence for one side orientation. The view is the frame turned so the tooltip's
+    inside lies at higher column index than its outside; `cm` and `cc` count matches and contras
+    cumulatively along each view column (index = frame coordinate along the side)."""
+
+    lines: np.ndarray   # frame coordinate of each candidate line, ascending
+    lo: np.ndarray      # first px of the line's first edge run, along the side
+    hi: np.ndarray      # last px of its last edge run
+    cm: np.ndarray
+    cc: np.ndarray
+    n: int              # view columns
+    flip: bool          # view columns run opposite to frame coordinates
+
+    def ok(self, line, a, b):
+        """Whether the side on `line` from `a` to `b` (frame coordinates) is a darkening edge."""
+        x = self.n - 1 - line if self.flip else line
+        m = self.cm[b + 1, x] - self.cm[a, x]
+        c = self.cc[b + 1, x] - self.cc[a, x]
+        return (m >= MIN_MATCH) & (m >= PURITY * (m + c))
+
+
+def _edges(view: np.ndarray, flip: bool) -> _Edges:
+    o, i = view[:, :-1], view[:, 1:]
+    valid = o >= MIN_OUT
+    q = i / np.maximum(o, 1)
+    m = np.zeros(view.shape, bool)
+    c = np.zeros(view.shape, bool)
+    m[:, 1:] = valid & (q >= DARK_LO) & (q <= DARK_HI)
+    c[:, 1:] = valid & (q >= NO_EDGE)
+    H = view.shape[0]
+    cm = np.vstack([np.zeros((1, view.shape[1]), np.int32), np.cumsum(m, 0, dtype=np.int32)])
+    cc = np.vstack([np.zeros((1, view.shape[1]), np.int32), np.cumsum(c, 0, dtype=np.int32)])
+    lo = np.clip(np.arange(H) - WIN // 2, 0, H)
+    hi = np.clip(np.arange(H) + WIN // 2, 0, H)
+    wm, wc = cm[hi] - cm[lo], cc[hi] - cc[lo]
+    edge = (wm >= WIN_MATCH) & (wc * 3 <= wm)
+    pad = np.zeros((1, view.shape[1]), bool)
+    d = np.diff(np.vstack([pad, edge, pad]).astype(np.int8), axis=0)
+    runs = defaultdict(list)
+    for x in np.flatnonzero(edge.sum(0) >= MIN_RUN):
+        for s, e in zip(np.flatnonzero(d[:, x] == 1), np.flatnonzero(d[:, x] == -1)):
+            if e - s >= MIN_RUN:
+                runs[view.shape[1] - 1 - x if flip else int(x)].append((int(s), int(e - 1)))
+    lines = np.array(sorted(runs), np.int64)
+    return _Edges(lines, np.array([runs[k][0][0] for k in lines], np.int64),
+                  np.array([runs[k][-1][1] for k in lines], np.int64), cm, cc, view.shape[1], flip)
+
+
+def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray]) -> list[tuple[int, int, int, int]]:
+    L = _brightness(rgb)
+    shape = next(iter(references.values())).shape
+    if L.shape != shape:
+        raise ValueError(f"frame is {L.shape[1]}x{L.shape[0]}; references are {shape[1]}x{shape[0]}")
+
+    # The reference is the panel the frame matches most, counted on every fourth pixel.
+    def same(R, step):
+        Rs, Ls = R[::step, ::step], L[::step, ::step]
+        return (Rs >= REF_MIN) & (np.abs(Ls / np.maximum(Rs, 1) - 1) < SAME)
+
+    R = max(references.values(), key=lambda R: int(same(R, 4).sum()))
+    q = L / np.maximum(R, 1)
+    comparable = R >= REF_MIN
+    D = comparable & (q >= DARK_LO) & (q <= DARK_HI)
+    U = comparable & (np.abs(q - 1) < SAME)
+    sD, sU = _integral(D), _integral(U)
+
+    left, right = _edges(L, False), _edges(L[:, ::-1], True)
+    top, bottom = _edges(L.T, False), _edges(L.T[:, ::-1], True)
+
+    def strips_ok(inside, outside, frac=STRIP_FRAC):
+        """Darkened art just inside and unchanged art just outside; a strip with too little
+        comparable art passes."""
+        di, ui = _rect(sD, *inside), _rect(sU, *inside)
+        do, uo = _rect(sD, *outside), _rect(sU, *outside)
+        return (((di + ui < STRIP_MIN) | (di >= frac * (di + ui)))
+                & ((do + uo < STRIP_MIN) | (uo >= frac * (do + uo))))
+
+    def bottom_by_reference(ys, l, r):
+        """Where the bottom lies on a slot border the panel art changes there too, and adjacent
+        pixels say nothing; the reference decides when both strips have enough comparable art."""
+        di, ui = _rect(sD, l, ys - BAND + 1, r, ys), _rect(sU, l, ys - BAND + 1, r, ys)
+        do, uo = _rect(sD, l, ys + 1, r, ys + BAND), _rect(sU, l, ys + 1, r, ys + BAND)
+        return ((di + ui >= STRIP_MIN) & (do + uo >= STRIP_MIN)
+                & (di >= STRIP_FRAC * (di + ui)) & (uo >= STRIP_FRAC * (do + uo)))
+
+    def boxes_ok(l, t, r, b):
+        """For scalar `l` and arrays `t`, `r`, `b`: the interior is darkened art, and each side
+        passes `strips_ok`."""
+        di, ui = _rect(sD, l, t, r, b), _rect(sU, l, t, r, b)
+        return ((di + ui >= MIN_CMP) & (di >= INSIDE_DARK * (di + ui))
+                & strips_ok((l, t, l + BAND - 1, b), (l - BAND, t, l - 1, b))
+                & strips_ok((r - BAND + 1, t, r, b), (r + 1, t, r + BAND, b))
+                & strips_ok((l, t, r, t + BAND - 1), (l, t - BAND, r, t - 1))
+                & strips_ok((l, b - BAND + 1, r, b), (l, b + 1, r, b + BAND)))
+
+    found = []
+    # Per left line, every right line at once: [right line, top or bottom line] masks.
+    tl, bl = top.lines[None, :], bottom.lines[None, :]
+    for xl, llo, lhi in zip(left.lines, left.lo, left.hi):
+        k0 = np.searchsorted(right.lines, xl + MIN_SIDE)
+        xrs = right.lines[k0:, None]
+        lo = np.minimum(llo, right.lo[k0:, None]) - REACH
+        hi = np.maximum(lhi, right.hi[k0:, None]) + REACH
+        tok = (tl >= lo) & (tl <= hi) & top.ok(tl, xl, xrs)
+        bok = ((bl >= lo) & (bl <= hi)
+               & (bottom.ok(bl, xl, xrs) | bottom_by_reference(bl, xl, xrs)))
+        cand = []   # (right line, top, bottom) arrays of boxes whose four sides pass
+        for k in np.flatnonzero(tok.any(1) & bok.any(1)):
+            xr = xrs[k, 0]
+            T, B = np.meshgrid(top.lines[tok[k]], bottom.lines[bok[k]], indexing="ij")
+            tall = B - T >= MIN_H
+            T, B = T[tall], B[tall]
+            sides = left.ok(xl, T, B) & right.ok(xr, T, B)
+            if sides.any():
+                cand.append((np.full(int(sides.sum()), xr), T[sides], B[sides]))
+        if not cand:
+            continue
+        R, T, B = (np.concatenate(a) for a in zip(*cand))
+        good = boxes_ok(xl, T, R, B)
+        found += [(int(xl), int(t), int(r), int(b)) for r, t, b in zip(R[good], T[good], B[good])]
+
+    keep = []
+    for box in sorted(found, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True):
+        if not any(max(abs(x - y) for x, y in zip(box, k)) <= NEAR for k in keep):
+            keep.append(box)
+    return [_snap(D, U, box) for box in keep]
+
+
+def _snap(D: np.ndarray, U: np.ndarray, box: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """Move each side within SNAP px to the one line where the reference shows darkened art and
+    the next line out unchanged art; a side with no such line, or several, stays."""
+    l, t, r, b = box
+    H, W = D.shape
+
+    def count(vertical, v, a, z):
+        if not 0 <= v < (W if vertical else H):
+            return 0, 0
+        if vertical:
+            return int(D[a:z + 1, v].sum()), int(U[a:z + 1, v].sum())
+        return int(D[v, a:z + 1].sum()), int(U[v, a:z + 1].sum())
+
+    out = []
+    for v, out_step, vertical, a, z in ((l, -1, True, t, b), (t, -1, False, l, r),
+                                        (r, 1, True, t, b), (b, 1, False, l, r)):
+        cands = []
+        for w in range(v - SNAP, v + SNAP + 1):
+            di, ui = count(vertical, w, a, z)
+            do, uo = count(vertical, w + out_step, a, z)
+            if di + ui >= SNAP_MIN and do + uo >= SNAP_MIN and di > 2 * ui and uo > 2 * do:
+                cands.append(w)
+        out.append(cands[0] if len(cands) == 1 else v)
+    return out[0], out[1], out[2], out[3]
