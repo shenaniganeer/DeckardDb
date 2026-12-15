@@ -39,11 +39,12 @@ Status: blocked by the user's screenshots, taken with `uv run deckard-snap --out
 - Known: an `mss` grab of the user's D2R window at 2560x1440 returns the game image, not black.
 
 ### 2. Choose the reference item tables
-Status: open
+Status: done
 
-- Intent: study which published D2R data set (uniques, sets, runewords, affix ranges) to ship, its
-  licence and its refresh after a patch; the user rules the choice.
-- Check: the ruling is in `records/decisions.md`.
+- Ruled: blizzhackers/d2data at a pinned commit (`records/decisions.md`).
+- Known: Windows OCR reads a tooltip once pixels below a brightness cut are blanked (the tooltip is
+  semi-transparent and HUD text shows through); residual errors are the font's "o" and split "m",
+  fixed by matching stat wording, and digits, which the parser checks against each stat's range.
 
 ### 3. Scaffold the project and its test gate
 Status: done
