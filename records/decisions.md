@@ -1,0 +1,47 @@
+# Decisions
+
+Rulings that bind DeckardDb's design. Each names what it rules, its date and who decided. The
+data outranks a ruling: a contradiction goes to the user with a proposed revision.
+
+## The app observes the game only through screen capture and key listening (2026-12-15, User)
+
+No process memory reading, DLL injection, packet capture, synthetic input to the game or overlay
+drawn on the game window. Results show in the app's own window or the portal. Basis: D2R terms of
+service; the app stays a passive observer like OBS.
+
+## Capture runs while armed by a toggle key and reads only open panels (2026-12-15, User)
+
+One key arms and disarms watching. While armed the app samples a few fixed pixels per frame to
+detect an open panel (inventory, stash, character sheet), and grabs and parses the screen only when
+a panel is open and the image is still. Nothing runs between panels. Basis: continuous full-screen
+analysis costs CPU during play; a key per item costs hundreds of presses per stash.
+
+## The toggle key is Scroll Lock or Pause (2026-12-15, User)
+
+The game also receives the key, so it must be one D2R leaves unbound. The app never sends keys.
+
+## Tooltips are read by Windows OCR and a rules parser checked against game item tables (2026-12-15, User)
+
+Text colour gives rarity; each stat line is matched to the item tables and an impossible roll is
+reported, never stored. Basis: deterministic, fast, no GPU load beside D2R and no background model
+server.
+
+## Parsing is local and only chat questions go to Gemini (2026-12-15, User)
+
+Game conversations and queries run on Gemini; development runs in Claude.
+
+## A stash tab's record is replaced when every occupied cell has been read (2026-12-15, User)
+
+Empty cells are a uniform colour, so the app knows which cells hold items. Once each occupied cell's
+tooltip is read, the tab's stored items are replaced by what was read, and items no longer there
+drop out. The app shows the cells not yet read.
+
+## The first version reads item tooltips, the character sheet and the stash and inventory grids (2026-12-15, User)
+
+Skill trees and the mercenary screen come in the next version. The character sheet names the active
+character; items read after it belong to that character. Shared stash tabs belong to the account.
+
+## The user sets the current realm and every item is recorded under it (2026-12-15, User)
+
+Online, offline, ladder, non-ladder, hardcore and softcore keep separate stashes the screen does not
+always name. The app shows the current realm.

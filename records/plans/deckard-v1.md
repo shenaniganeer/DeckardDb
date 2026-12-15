@@ -1,0 +1,85 @@
+# DeckardDb first version
+
+Status: nothing built. Rulings: [records/decisions.md](../decisions.md).
+
+A Windows Python app that reads D2R panels from the screen while armed, keeps the account's items
+and characters, and answers game questions through Gemini on a portal page.
+
+## Design
+
+- **Runtime.** Python 3.12, managed by `uv`; one process started by the user, which exits on quit.
+  Packages: `mss` (capture), `pynput` (toggle key, listen only), `winrt` Windows OCR bindings,
+  `google-genai` (chat). Nothing else runs in the background.
+- **Capture loop.** While armed: sample anchor pixels of each panel per tick; on an open, still
+  panel grab the frame, crop the tooltip box, OCR it. Layout anchors are per resolution and UI
+  scale, in a data file.
+- **Parser.** OCR lines plus text colour → item record (name, base, rarity, eth, sockets, variable
+  rolls). Fixed stats of uniques, sets and runewords come from the reference tables and are not
+  stored. A line matching no table entry goes to a review list with its screenshot.
+- **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item).
+  `deckard_state.md` is generated from it: pipe-delimited lines in D2R shorthand, the context the
+  chat sends. Open question for the user; step 6 waits on it.
+- **Identity.** An item is the same item when its parsed text, realm, container and cell match.
+- **Chat.** A portal topic page posts to a server route that sends the question,
+  `deckard_state.md` and a D2R system prompt to Gemini. The key lives in `.env`, read only by the
+  server.
+
+## Steps
+
+### 1. Collect test screenshots
+Status: blocked by the user's screenshots, resolution and UI scale
+
+- Intent: golden fixtures under `tests/fixtures/` — tooltips of each rarity, runes, ethereal and
+  socketed bases, a character sheet, an open stash — each with its expected parse.
+- Check: every fixture image has an expected-parse file beside it.
+
+### 2. Choose the reference item tables
+Status: open
+
+- Intent: study which published D2R data set (uniques, sets, runewords, affix ranges) to ship, its
+  licence and its refresh after a patch; the user rules the choice.
+- Check: the ruling is in `records/decisions.md`.
+
+### 3. Scaffold the project and its test gate
+Status: open
+
+- Intent: `uv` project with `pytest`, declared as `[closeout] gates` in `turbine.toml`.
+- Check: `uv run pytest` exits 0.
+
+### 4. Tooltip parser
+Status: blocked by steps 1 and 2
+
+- Intent: OCR lines and colour to an item record; unmatched lines go to the review list.
+- Check: `uv run pytest tests/test_parser.py` passes on every fixture tooltip.
+
+### 5. Panel detection and the armed capture loop
+Status: blocked by step 1
+
+- Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
+  one grab.
+- Check: panel detection names the right panel on every fixture screenshot and none on a combat
+  screenshot.
+
+### 6. Store, stash tab completeness and the generated state file
+Status: blocked by the store question (SQLite as source of truth)
+
+- Intent: items keyed by realm, character, container, tab and cell; a fully read tab replaces its
+  stored items; the state file is regenerated on each change.
+- Check: a test reads a tab, removes one item, rereads it, and the item is gone from the state file.
+
+### 7. Character sheet and realm
+Status: blocked by step 1
+
+- Intent: the character sheet sets the active character; the user sets the realm in the app.
+- Check: the character-sheet fixture parses to its name, class and level.
+
+### 8. Gemini chat page in the portal
+Status: open
+
+- Intent: topic module and entry script per `turbine run help extend-portal`; a POST route sends
+  the question with the state file to Gemini.
+- Check: the page answers a question about a fixture state file with the key from `.env`.
+
+## Next version
+
+Skill trees (hard points per tab, then +skills from tooltips) and the mercenary screen.
