@@ -29,14 +29,16 @@ and characters, and answers game questions through Gemini on a portal page.
 
 ## Steps
 
-### 1. Collect test screenshots
-Status: blocked by the user's screenshots, taken with `uv run deckard-snap --out <folder>`
+### 1. Build the local sample library
+Status: open
 
-- Intent: golden fixtures under `tests/fixtures/` — tooltips of each rarity, runes, ethereal and
-  socketed bases, a character sheet, an open stash, a stacked Gems or Runes tab — each with its
-  expected parse.
-- Check: every fixture image has an expected-parse file beside it.
+- Intent: `samples/` in the main checkout (git-ignored; tests in a job checkout find it beside the
+  common git dir) holds tooltip and panel regions cut from the user's 42 screenshots, each with its
+  expected parse checked by the user. Crops come from the tooltip locator of step 4, not by hand.
+- Check: every sample image has an expected-parse file beside it.
 - Known: an `mss` grab of the user's D2R window at 2560x1440 returns the game image, not black.
+  A tooltip crop as WebP quality 90 is about a fifth of its PNG size and OCRs as well.
+- Blocked part: the character sheet sample waits on the user's throwaway character.
 
 ### 2. Choose the reference item tables
 Status: done
@@ -52,11 +54,14 @@ Status: done
 - Intent: `uv` project with `pytest`, declared as `[closeout] gates` in `turbine.toml`.
 - Check: `uv run pytest` exits 0.
 
-### 4. Tooltip parser
-Status: blocked by steps 1 and 2
+### 4. Tooltip locator and parser
+Status: open
 
-- Intent: OCR lines and colour to an item record; unmatched lines go to the review list.
-- Check: `uv run pytest tests/test_parser.py` passes on every fixture tooltip.
+- Intent: find the tooltip box in a frame from its pixels (a darkened, bordered rectangle; OCR line
+  chains miss dim lines and cut a third of the boxes short), then OCR lines and colour to an item
+  record; unmatched lines go to the review list.
+- Check: the locator's box holds every tooltip line on all tooltip screenshots; `uv run pytest
+  tests/test_parser.py` passes on every sample tooltip.
 
 ### 5. Panel detection and the armed capture loop
 Status: blocked by step 1

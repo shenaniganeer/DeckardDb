@@ -40,6 +40,13 @@ https://github.com/blizzhackers/d2data at a pinned commit; the pin moves after e
 Basis: current with the latest patch, MIT-licensed code, and no extraction from the user's own
 game files.
 
+## The test sample library stays local and untracked until its content is settled (2026-12-15, User)
+
+Samples live in `samples/` at the repository root, which git ignores. When the library is committed
+it holds only cropped, compressed regions of the game window: nothing from outside D2R and no
+character or account name. A character sheet sample comes from a throwaway character the user
+creates for it.
+
 ## Parsing is local and only chat questions go to Gemini (2026-12-15, User)
 
 Game conversations and queries run on Gemini; development runs in Claude.
