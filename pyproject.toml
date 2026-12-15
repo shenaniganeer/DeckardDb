@@ -5,6 +5,8 @@ description = "Reads Diablo II: Resurrected panels from the screen and keeps an 
 requires-python = ">=3.11"
 dependencies = [
     "mss>=9",
+    "numpy>=2",
+    "pillow>=11",
     "pynput>=1.7",
 ]
 
