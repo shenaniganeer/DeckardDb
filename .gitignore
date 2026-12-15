@@ -3,3 +3,6 @@
 .turbine/handoff-docs/
 records/docket/INDEX.md
 docket.html
+.venv/
+__pycache__/
+.pytest_cache/

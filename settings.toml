@@ -1,0 +1,10 @@
+# DeckardDb settings. Edit freely; the app reads this file at start.
+
+[game]
+# The D2R window's title, as Windows shows it.
+window-title = "Diablo II: Resurrected"
+
+[keys]
+# The capture key. D2R also receives it, so it must be unbound in the game.
+# Names follow pynput's Key members: scroll_lock, pause, ...
+capture = "scroll_lock"
