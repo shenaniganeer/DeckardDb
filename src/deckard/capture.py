@@ -424,7 +424,25 @@ class Loop:
     def write_status(self):
         tmp = self.status_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.status(), indent=1), encoding="utf-8")
-        tmp.replace(self.status_path)
+        replace(tmp, self.status_path)
+
+
+REPLACE_S = 1.0     # how long a reader may hold the target open before the write fails
+
+
+def replace(src: Path, target: Path):
+    """Move src over target, waiting while a reader (the portal) holds target open.
+
+    Windows refuses to replace a file another process has open; a read takes microseconds."""
+    end = time.monotonic() + REPLACE_S
+    while True:
+        try:
+            src.replace(target)
+            return
+        except PermissionError:
+            if time.monotonic() >= end:
+                raise
+            time.sleep(0.01)
 
 
 def _setting(path: Path) -> str | None:
