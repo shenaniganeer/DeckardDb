@@ -32,6 +32,8 @@ ENTRY_MIN = 60     # rows of gold a whole entry spans at least; a full entry spa
 SCALE = 2         # Windows' OCR misreads the class at 1x on the samples, and reads both at 2x
 # The game's font draws 1 like a capital I and 0 as a slashed zero.
 DIGITS = str.maketrans({"I": "1", "Ø": "0"})
+CLASS_EDITS = 3    # a class reading at most this many letters from its class name
+CLASS_MARGIN = 3   # and every other class name at least this many further
 NAME_FORM = re.compile(r"[A-Z][A-Z_-]{1,15}")   # D2R: 2 to 16 letters, with - or _
 
 
@@ -119,10 +121,28 @@ def _character(name: str, line: str) -> Character:
     digits = m[1].translate(DIGITS)
     if not digits.isdigit():
         raise SheetError(f"level read as {m[1]!r}")
-    cls = classes().get(m[2].replace(" ", ""))
-    if cls is None:
-        raise SheetError(f"class read as {m[2]!r}, not one of {sorted(classes().values())}")
-    return Character(name, int(digits), cls)
+    return Character(name, int(digits), _class(m[2]))
+
+
+def _edits(a: str, b: str) -> int:
+    """Levenshtein distance: the fewest letters inserted, deleted or replaced to turn a into b."""
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+    return row[-1]
+
+
+def _class(read: str) -> str:
+    """The class name closest to the OCR reading (records/decisions.md, "A misread class is the
+    class name closest to the reading")."""
+    key = read.replace(" ", "").upper()
+    near = sorted((_edits(key, k), v) for k, v in classes().items())
+    (best, cls), (second, _) = near[0], near[1]
+    if best > CLASS_EDITS or second < best + CLASS_MARGIN:
+        raise SheetError(f"class read as {read!r}, not one of {sorted(classes().values())}")
+    return cls
 
 
 def main(argv=None) -> int:

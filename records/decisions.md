@@ -88,6 +88,14 @@ OCR reads both sample characters' name, level and class at 2x scale with nothing
 class must be one of the game's class names. It is not used for tooltips: on the sample tooltips
 it read 34% of lines exactly, against every line for the glyph reader.
 
+## A misread class is the class name closest to the reading (2026-12-16, User)
+
+Windows' OCR reads the M of NECROMANCER as "TO", "rn" or "IT!" at every scale tried, on a live
+frame of a level-88 Necromancer's sheet (samples/panels/sheet-necromancer.png). The class names
+differ from each other by at least four letters, and each misreading is one to three letters from
+Necromancer. The class is the name at most three letters (edits) from the reading, when every
+other name is at least three further; any other reading still raises.
+
 ## The state file writes rolls in the game's own wording (2026-12-15, User)
 
 Each item's roll lines appear as the tooltip prints them, not in trading shorthand, so Gemini
