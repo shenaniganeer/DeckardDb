@@ -28,6 +28,17 @@ shield, a skull helm) or a set item's green tooltip text tints cells outside it.
 the cells under it, keeping their hue, so a hover under a tooltip still shows. Between grids and
 equipment slots, a hover clear of every tooltip wins over one under a tooltip.
 
+## Weapon sets
+
+The game shows one weapon set at a time, with tabs I and II above each hand slot; the active set's
+tab is drawn lit. The loop judges the set by the brighter tab, on the hands whose tabs no tooltip
+touches (`weapon_set`, boxes in `grids.toml`), and stores a hand slot under its set, as
+`right hand II`. When a tooltip covers both hands' tabs, a hovered weapon is not read. The swap set
+is read once the player swaps to it and hovers each weapon.
+
+The cell ring cannot tell an empty equipment slot, since item art sits well inside the slot, so a
+slot shows as read or not yet read, and a stored item is replaced only by one read in its slot.
+
 ## When a tab is stored
 
 For each grid tab, the loop keeps each cell's latest state and the items read so far, each with
@@ -35,6 +46,10 @@ the cells it covers. Cells under a tooltip are left out of that map, since text 
 empty cells look full. An item whose cells later show empty was moved, and drops out. Once every
 cell holding an item has been read, `Store.replace_tab` replaces the stored tab; equipment is
 stored as each slot is read. The status file shows the cells not yet read.
+
+At start the loop begins each stored tab as read (`Loop.seed`): a tab is stored only once every cell
+or slot has been seen, so its items' cells are read, every other cell was empty, and a count slot
+not stored held none. Stored equipment starts as read too.
 
 Every item is stored under the account and realm set on the Capture page; the loop reads nothing
 until both are set. Shared stash items belong to the account under tab `shared 1` to `shared 5`. The page comes from

@@ -55,12 +55,26 @@ class Grid:
         return x, y, x + self.size - 1, y + self.size - 1
 
 
-def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple]]:
-    """The item grids by container, and the equipment slots by name."""
+def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple], dict[str, dict]]:
+    """The item grids by container, the equipment slots by name, and each hand's weapon set tabs:
+    hand -> {"I": box, "II": box}."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     grids = {k: Grid(tuple(v["origin"]), v["pitch"], v["size"], v["columns"], v["rows"])
              for k, v in data["grid"].items()}
-    return grids, {k: tuple(v) for k, v in data["equipped"].items()}
+    sets = {hand: {k: tuple(b) for k, b in v.items()} for hand, v in data["weapon_set"].items()}
+    return grids, {k: tuple(v) for k, v in data["equipped"].items()}, sets
+
+
+def weapon_set(rgb: np.ndarray, sets: dict[str, dict], touched) -> str | None:
+    """"I" or "II", whichever set's tab is drawn lit, judged on the hands whose tabs no tooltip
+    touches; None when none is clear or the clear ones disagree."""
+    lit = set()
+    for tabs in sets.values():
+        if any(touched(b) for b in tabs.values()):
+            continue
+        mean = {k: rgb[y0:y1 + 1, x0:x1 + 1].mean() for k, (x0, y0, x1, y1) in tabs.items()}
+        lit.add(max(mean, key=mean.get))
+    return lit.pop() if len(lit) == 1 else None
 
 
 def _ring(rgb: np.ndarray, box) -> np.ndarray:
@@ -156,6 +170,14 @@ class Tab:
 
 
 @dataclass
+class Worn:
+    """A character's equipment read so far, by slot. A hand slot is named with its weapon set, as
+    "right hand II". The cell ring cannot tell an empty slot, whose art sits well inside it, so a
+    slot is read or not yet read, and a stored item is replaced only by one read in its slot."""
+    items: dict[str, dict] = field(default_factory=dict)
+
+
+@dataclass
 class Fixed:
     """What has been seen of a Gems, Materials or Runes tab: each slot's latest count."""
     seen: dict[str, int] = field(default_factory=dict)
@@ -180,14 +202,38 @@ class Loop:
         self.digits = counts.load()
         self.slots = counts.slots()
         self.unnamed = counts.unnamed()
-        self.grids, self.equipped = load_layout()
+        self.grids, self.equipped, self.sets = load_layout()
         self.character: str | None = None
         self.page: int | None = None
         self.tabs: dict[tuple, Tab | Fixed] = {}
+        self.seed()
         self.armed = False
         self.pid: int | None = os.getpid()      # None once the loop has stopped
         self.message = ""
         self.last = ""
+
+    def seed(self):
+        """Starts each stored tab as read: a tab is stored only once every cell or slot has been
+        seen, so its items' cells are read and every other cell was empty, and a slot not stored
+        held none."""
+        for key, stored in self.store.tabs().items():
+            container, name = key[3], key[4]
+            if container == "equipped":
+                self.tabs[key] = Worn({k: v[0] for k, v in stored.items()})
+            elif container == "stash" and name in self.slots:
+                self.tabs[key] = Fixed({n: stored[n][1] if n in stored else 0
+                                        for n in self.slots[name]}, stored)
+            elif container in self.grids:
+                grid = self.grids[container]
+                tab = Tab({(c, r): "e" for c in range(grid.columns) for r in range(grid.rows)},
+                          stored=stored)
+                for cell, (record, _) in stored.items():
+                    c, r = map(int, cell.split(","))
+                    w, h = item.size(record["code"])
+                    covers = frozenset((c + i, r + j) for i in range(w) for j in range(h))
+                    tab.items[cell] = (record, covers)
+                    tab.cells.update(dict.fromkeys(covers, "o"))
+                self.tabs[key] = tab
 
     def realm(self) -> str | None:
         return _setting(self.realm_path)
@@ -251,18 +297,32 @@ class Loop:
             for hid in (True, False):
                 if any(under(grid.box(*k)) == hid for k in hovered(seen)):
                     found.append((hid, key, tab, grid))
+        no_set = False                              # a hand slot hovered while the set is unknown
         if p.right == "inventory":
-            found += [(under(box), None, None, name) for name, box in self.equipped.items()
-                      if _tint(rgb, box) == "h"]
+            key = (*where, self.character, "equipped", "")
+            worn = self.tabs.setdefault(key, Worn())
+            active = weapon_set(rgb, self.sets, touched)
+            for name, box in self.equipped.items():
+                if _tint(rgb, box) != "h":
+                    continue
+                if name in self.sets:
+                    if active is None:
+                        no_set = True
+                        continue
+                    name = f"{name} {active}"
+                found.append((under(box), key, worn, name))
         if any(not f[0] for f in found):
             found = [f for f in found if not f[0]]
         if len(found) > 1:
             return "More than one item shows as hovered; not read."
+        if no_set and not found:
+            return "A tooltip covers the weapon set tabs; the hovered weapon is not read."
         if found and len(tips) == 1:
             _, key, tab, at = found[0]
             record = item.build(parser.read(rgb, tips[0], self.glyphs)["lines"])
-            if tab is None:
-                self.store.put(Place(*where, self.character, "equipped", "", at), record)
+            if isinstance(tab, Worn):
+                self.store.put(Place(*key, at), record)
+                tab.items[at] = record
                 self.last = f"{record['name']}, {at}"
             else:
                 green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
@@ -299,7 +359,19 @@ class Loop:
         for key, tab in sorted(self.tabs.items(), key=lambda kv: [str(x) for x in kv[0]]):
             account, realm, owner, container, name = key
             row = {"account": account, "realm": realm, "character": owner, "container": container,
-                   "tab": name, "stored": tab.stored is not None}
+                   "tab": name}
+            if isinstance(tab, Worn):
+                # Each slot's box on the game screen, and each weapon set's state and item there.
+                row["slots"] = {}
+                for base, box in self.equipped.items():
+                    names = [f"{base} {s}" for s in self.sets[base]] if base in self.sets else [base]
+                    row["slots"][base] = {"box": box, "sets": [
+                        {"set": n[len(base) + 1:],
+                         "item": tab.items[n]["name"] if n in tab.items else None}
+                        for n in names]}
+                tabs.append(row)
+                continue
+            row["stored"] = tab.stored is not None
             if isinstance(tab, Tab):
                 grid = self.grids[container]
                 unread = set(tab.unread(grid))
