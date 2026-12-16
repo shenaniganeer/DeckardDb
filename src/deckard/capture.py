@@ -50,7 +50,8 @@ GREEN_SHARE = 0.09   # a hovered cell's ring is at least this share tinted pixel
 UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
 BARE = 5.0           # mean brightness difference from the empty inventory reference's slot below
                      # which an equipment slot is empty: empty slots measure 0.2 at most, worn 10+
-CENTRED = 3         # px; a mirrored tooltip's centre and its item's lie at most this far apart
+LIT_RATIO = 2.0     # a weapon set tab under a tooltip is lit when this many times the other's mean
+CENTRED = 3        # px; a mirrored tooltip's centre and its item's lie at most this far apart
 
 
 @dataclass(frozen=True)
@@ -77,14 +78,18 @@ def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple], 
 
 
 def weapon_set(rgb: np.ndarray, sets: dict[str, dict], touched) -> str | None:
-    """"I" or "II", whichever set's tab is drawn lit, judged on the hands whose tabs no tooltip
-    touches; None when none is clear or the clear ones disagree."""
+    """"I" or "II", whichever set's tab is drawn lit; a hand whose tabs a tooltip touches counts
+    only when its lit tab is at least LIT_RATIO times the other's brightness (records/decisions.md,
+    "A weapon set tab under a tooltip is read when it stands out"). None when no hand counts or
+    the hands disagree."""
     lit = set()
     for tabs in sets.values():
-        if any(touched(b) for b in tabs.values()):
-            continue
         mean = {k: rgb[y0:y1 + 1, x0:x1 + 1].mean() for k, (x0, y0, x1, y1) in tabs.items()}
-        lit.add(max(mean, key=mean.get))
+        top = max(mean, key=mean.get)
+        if any(touched(b) for b in tabs.values()) and \
+                mean[top] < LIT_RATIO * min(v for k, v in mean.items() if k != top):
+            continue
+        lit.add(top)
     return lit.pop() if len(lit) == 1 else None
 
 

@@ -52,9 +52,11 @@ proves centred under the box (ruling in records/decisions.md; sample shot-47, th
 ## Weapon sets
 
 The game shows one weapon set at a time, with tabs I and II above each hand slot; the active set's
-tab is drawn lit. The loop judges the set by the brighter tab, on the hands whose tabs no tooltip
-touches (`weapon_set`, boxes in `grids.toml`), and stores a hand slot under its set, as
-`right hand II`. When a tooltip covers both hands' tabs, a hovered weapon is not read. The swap set
+tab is drawn lit. The loop judges the set by the brighter tab (`weapon_set`, boxes in
+`grids.toml`), and stores a hand slot under its set, as `right hand II`. A tooltip darkens the
+tabs it covers and its text can brighten one, so a hand whose tabs a tooltip touches counts only
+when its lit tab is at least `LIT_RATIO` times the other (ruling in records/decisions.md); when no
+hand counts, a hovered weapon is not read. The swap set
 is read once the player swaps to it and hovers each weapon.
 
 The cell ring cannot tell an empty equipment slot, since item art sits well inside the slot. An
