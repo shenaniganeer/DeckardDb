@@ -1,0 +1,90 @@
+"""The item store: SQLite is the source of truth, and `deckard_state.md` is rewritten from it after
+every change (records/decisions.md, "SQLite holds the item records and the state file is generated
+from it" and "A stash tab's record is replaced when every occupied cell has been read").
+"""
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+
+from deckard.settings import ROOT
+
+DB = ROOT / "deckard.db"
+STATE = ROOT / "deckard_state.md"
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS item (
+    realm     TEXT NOT NULL,
+    character TEXT NOT NULL,    -- '' for the shared stash
+    container TEXT NOT NULL,    -- stash, inventory, cube, equipped
+    tab       TEXT NOT NULL,    -- '' where the container has no tabs
+    cell      TEXT NOT NULL,    -- 'column,row' of the item's top-left cell, or an equipment slot
+    quantity  INTEGER NOT NULL, -- stack count in the Gems, Materials and Runes tabs, else 1
+    record    TEXT NOT NULL,    -- the item record (deckard.item.build) as JSON
+    PRIMARY KEY (realm, character, container, tab, cell)
+)
+"""
+_COLUMNS = ("realm", "character", "container", "tab", "cell", "name", "base", "rarity", "flags",
+            "rolls", "quantity")
+
+
+@dataclass(frozen=True)
+class Place:
+    realm: str
+    character: str
+    container: str
+    tab: str
+    cell: str
+
+
+class Store:
+    def __init__(self, db: Path = DB, state: Path = STATE):
+        self.state = state
+        self.con = sqlite3.connect(db)
+        self.con.execute(_SCHEMA)
+
+    def close(self):
+        self.con.close()
+
+    def put(self, place: Place, record: dict, quantity: int = 1):
+        """Records the item read at one place, replacing what was there."""
+        with self.con:
+            self._insert(place, record, quantity)
+        self.write_state()
+
+    def replace_tab(self, realm: str, character: str, container: str, tab: str,
+                    items: dict[str, tuple[dict, int]]):
+        """Replaces a fully read tab's items with what was read, by cell: (record, quantity).
+        Items no longer there drop out."""
+        with self.con:
+            self.con.execute("DELETE FROM item WHERE realm=? AND character=? AND container=? "
+                             "AND tab=?", (realm, character, container, tab))
+            for cell, (record, quantity) in items.items():
+                self._insert(Place(realm, character, container, tab, cell), record, quantity)
+        self.write_state()
+
+    def _insert(self, p: Place, record: dict, quantity: int):
+        self.con.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (p.realm, p.character, p.container, p.tab, p.cell, quantity,
+                          json.dumps(record, ensure_ascii=False)))
+
+    def write_state(self):
+        """Rewrites the state file: one pipe-delimited line per stored item."""
+        rows = self.con.execute("SELECT realm, character, container, tab, cell, quantity, record "
+                                "FROM item ORDER BY realm, character, container, tab, cell")
+        out = ["# Deckard state", "", "Generated from deckard.db; never edit.", "",
+               "|".join(_COLUMNS)]
+        for realm, character, container, tab, cell, quantity, record in rows:
+            out.append("|".join([realm, character, container, tab, cell] + _line(json.loads(record))
+                                + [str(quantity)]))
+        tmp = self.state.with_suffix(".tmp")
+        tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+        tmp.replace(self.state)
+
+
+def _line(r: dict) -> list[str]:
+    """An item's name, base, rarity, flags and rolls as state-file fields."""
+    flags = (["eth"] if r["ethereal"] else []) + ([f"{r['sockets']}os"] if r["sockets"] else [])
+    rolls = dict.fromkeys(x["line"] for x in r["rolls"])     # a damage pair is two rolls of one line
+    return [r["name"], r["base"], r["rarity"], " ".join(flags), "; ".join(rolls)]

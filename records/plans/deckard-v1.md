@@ -75,8 +75,11 @@ Status: blocked by step 1
   screenshot.
 
 ### 6. Store, stash tab completeness and the generated state file
-Status: open
+Status: done
 
+- Built: `src/deckard/store.py`; the state file writes each item's name, base, rarity, flags
+  (eth, sockets) and roll lines. Tracking which occupied cells of a tab have been read belongs to
+  the capture loop of step 5.
 - Intent: items keyed by realm, character, container, tab and cell; a fully read tab replaces its
   stored items; the state file is regenerated on each change.
 - Check: a test reads a tab, removes one item, rereads it, and the item is gone from the state file.
