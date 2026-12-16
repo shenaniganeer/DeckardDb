@@ -39,9 +39,10 @@ A frameless box that overlaps a framed one is the same tooltip, and only the fra
 # Reading a tooltip
 
 `src/deckard/parser.py` reads a tooltip's box into coloured lines by matching the game font's
-glyphs, learned from the checked transcripts in `samples/expected/transcripts.json`. Windows OCR
-was measured first and read about half the lines; it splits the font's small capitals, reads its
-crossed O as Ø and its 1 as I, and drops whole numbers.
+glyphs, learned from the checked transcripts in `samples/expected/transcripts.json`. The rulings
+it follows are in `records/decisions.md` ("Tooltips are read by matching the game font's glyphs").
+General OCR misreads this font: it splits the small capitals, reads the crossed O as Ø and the 1
+as I, and drops whole numbers.
 
 ## Layout
 

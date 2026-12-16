@@ -27,11 +27,18 @@ The key is a setting in the app's settings file.
 Basis: replacing a stash tab's items in a pipe-delimited file breaks easily; SQLite ships with
 Python.
 
-## Tooltips are read by Windows OCR and a rules parser checked against game item tables (2026-12-15, User)
+## Tooltips are read by matching the game font's glyphs and a rules parser checked against game item tables (2026-12-15, User)
 
-Text colour gives rarity; each stat line is matched to the item tables and an impossible roll is
-reported, never stored. Basis: deterministic, fast, no GPU load beside D2R and no background model
-server.
+The glyphs are learned from checked sample transcripts; a character the samples lack is taught by
+adding a sample that shows it. Text colour gives rarity; each stat line is matched to the item
+tables and an impossible roll is reported, never stored. Basis: deterministic, fast, no GPU load
+beside D2R and no background model server; Windows OCR, measured on the samples, read about half
+the lines and dropped numbers.
+
+## The learned glyph file is committed with the code (2026-12-15, User)
+
+`src/deckard/data/glyphs.npz` holds only black-and-white glyph bitmaps, so the app and its test
+run without the sample library; it is rebuilt from the samples when they change.
 
 ## Item tables come from blizzhackers/d2data, pinned to one commit (2026-12-15, User)
 
