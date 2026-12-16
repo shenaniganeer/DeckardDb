@@ -89,6 +89,13 @@ def _base_code(name: str) -> str:
     return found[0][0]
 
 
+def _versions(code: str) -> frozenset[str]:
+    """The base's normal, exceptional and elite codes; just its own for a base with none."""
+    row = tables.table("weapons").get(code) or tables.table("armor").get(code) or {}
+    return frozenset(row.get(k) for k in ("normcode", "ubercode", "ultracode") if row.get(k)) \
+        or frozenset({code})
+
+
 @cache
 def _quests() -> dict[str, str]:
     """Quest items (d2data `quest` set) by normalized display name: code."""
@@ -377,11 +384,16 @@ def build(tip_lines: list) -> dict:
         rarity, base, head = ("unique" if colour == "gold" else "set"), _text(second), 2
         table = _uniques() if colour == "gold" else _sets()
         field = "code" if colour == "gold" else "item"
-        entries = [r for r in table.get(_norm(name), [])
-                   if _norm(_base_name(r[field])) == _norm(base)]
+        named = table.get(_norm(name), [])
+        entries = [r for r in named if _norm(_base_name(r[field])) == _norm(base)]
+        if entries:
+            code = entries[0][field]
+        elif named:
+            # Upgraded by a cube recipe to its base's exceptional or elite version.
+            code = _base_code(base)
+            entries = [r for r in named if code in _versions(r[field])]
         if not entries:
             raise ValueError(f"{rarity} {name!r} matches 0 table entries")
-        code = entries[0][field]
     elif colour in ("yellow", "orange") and second and second[0][1] == colour:
         rarity, base, head = ("rare" if colour == "yellow" else "crafted"), _text(second), 2
         code = _base_code(base)

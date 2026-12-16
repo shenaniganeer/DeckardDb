@@ -40,7 +40,8 @@ GREEN_MIN = 30       # a hover-tinted pixel's green is at least this
 GREEN_MAX = 100      # and at most this: the tint is a dull green, about (15, 94, 17); green item
                      # art and set-item text run brighter, mostly 170-255
 TINT = 1.6           # and at least this many times its red and its blue
-GREEN_SHARE = 0.15   # a hovered cell's ring is at least this share tinted pixels
+GREEN_SHARE = 0.09   # a hovered cell's ring is at least this share tinted pixels: a belt's art
+                     # leaves 0.11; art and text outside a hover reach 0.07
 UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
 CENTRED = 3          # px; a mirrored tooltip's centre and its item's lie at most this far apart
 
