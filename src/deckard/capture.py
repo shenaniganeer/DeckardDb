@@ -250,6 +250,7 @@ class Loop:
         self.grids, self.equipped, self.sets = load_layout()
         self.character: str | None = None
         self.page: int | None = None
+        self.shown: dict | None = None          # the stash tab and page last seen on screen
         self.tabs: dict[tuple, Tab | Fixed] = {}
         self.seed()
         self.armed = False
@@ -307,6 +308,8 @@ class Loop:
         if rgb.shape[1::-1] != panels.SIZE:
             return f"the game is {rgb.shape[1]}x{rgb.shape[0]}; capture reads 2560x1440 only"
         p = panels.detect(rgb, self.anchors)
+        if p.left == "stash":
+            self.shown = {"tab": p.tab, "page": p.page}
         if p.left == "character":
             self.character = sheet.read(rgb).name
         if p.left != "stash" or p.tab != "shared":
@@ -353,9 +356,14 @@ class Loop:
             # With nothing hovered, while a shown tab has cells never seen, the whole frame is
             # searched, and a frame with no tooltip there observes its cells (records/decisions.md,
             # "A tab's cells are seen before any item is hovered").
-            unseen = any(len(self.tabs[k].cells) < grid.columns * grid.rows
+            # So too while a shown cell reads otherwise than last seen, as when an item is taken
+            # out or put in (records/decisions.md, "A changed cell is seen with nothing hovered").
+            search = any(len(self.tabs[k].cells) < grid.columns * grid.rows
                          if k in self.tabs else True for k, grid in views)
-            if not items and unseen:
+            if not items and not search:
+                search = any(self.tabs[k].cells.get(c) != v
+                             for k, _ in views for c, v in seen[k].items())
+            if not items and search:
                 tips = tooltip.find(rgb, self.references)
                 observe = not tips
             else:
@@ -469,8 +477,7 @@ class Loop:
                 for base, box in self.equipped.items():
                     names = [f"{base} {s}" for s in self.sets[base]] if base in self.sets else [base]
                     row["slots"][base] = {"box": box, "sets": [
-                        {"set": n[len(base) + 1:],
-                         "item": label(tab.items[n]) if n in tab.items else None}
+                        {"set": n[len(base) + 1:], "item": self._held(tab, base, n)}
                         for n in names]}
                 tabs.append(row)
                 continue
@@ -488,8 +495,19 @@ class Loop:
             tabs.append(row)
         return {"pid": self.pid, "armed": self.armed, "character": self.character,
                 "account": self.account(), "realm": self.realm(), "message": self.message,
-                "last": self.last, "tabs": tabs,
+                "last": self.last, "shown": self.shown, "tabs": tabs,
                 "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+    def _held(self, worn: Worn, base: str, name: str) -> str | None:
+        """What the status shows in a slot: its item, or for a hand whose other hand in the same
+        weapon set holds a two-handed weapon, that weapon, whose greyed copy the game draws there."""
+        if name in worn.items:
+            return label(worn.items[name])
+        if base in self.sets:
+            other = next(b for b in self.sets if b != base) + name[len(base):]
+            if other in worn.items and item.two_handed(worn.items[other]["code"]):
+                return f"{label(worn.items[other])}, both hands"
+        return None
 
     def write_status(self):
         tmp = self.status_path.with_suffix(".tmp")

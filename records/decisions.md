@@ -257,3 +257,23 @@ the personal stash, reads empty at one of its six cells in every frame, so dropp
 first empty cell dropped the Heart each time the stash was looked at. A moved or removed item
 empties every cell it covered; an item put in its place is read and replaces any read item it
 overlaps. The Capture page shows a cell under a read item as read, whatever its own state.
+
+## A changed cell is seen with nothing hovered (2026-12-16, User)
+
+A removed item showed on the Capture page only after the next item was read, because a frame with
+nothing hovered observed a fully seen tab's cells not at all. In a frame with no hovered cell,
+when a shown cell reads otherwise than last seen, the whole screen is searched for a tooltip, as
+for a tab not yet seen, and the cells are observed when none is found; the status is written with
+the change.
+
+## The Capture page's stash follows the game's (2026-12-16, User)
+
+The stash tile turns to the tab, and on the shared tab the page, the game last showed. A tab
+picked on the page holds until the game shows another.
+
+## A two-handed weapon fills both hands of its set (2026-12-16, User)
+
+The game draws a greyed copy of a two-handed weapon in the other hand of its weapon set; that hand
+is neither empty nor its own item. The Capture page shows it as held by the weapon. A weapon a
+Barbarian may hold in one hand (`1or2handed` in the weapons table) fills only its own hand, since
+the other hand may hold an item.

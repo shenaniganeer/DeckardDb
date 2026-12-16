@@ -92,12 +92,21 @@ def test_a_tab_is_seen_before_any_item_is_hovered(samples, tmp_path):
     store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
     loop = capture.Loop(store, tooltip.load_references(samples / "references"),
                         tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
-    for shot in (samples / "screens" / "shot-38.png", samples / "panels" / "shared-4.png"):
-        loop.frame(np.asarray(Image.open(shot).convert("RGB")))
-    store.close()
+    shared = np.asarray(Image.open(samples / "panels" / "shared-4.png").convert("RGB"))
+    loop.frame(np.asarray(Image.open(samples / "screens" / "shot-38.png").convert("RGB")))
+    loop.frame(shared)
     grid = capture.load_layout()[0]["stash"]
     tab = loop.tabs[("Acct", "Online SC", "", "stash", "shared 4")]
     assert len(tab.cells) == grid.columns * grid.rows
+    assert loop.status()["shown"] == {"tab": "shared", "page": 4}
+    # An item read where the frame shows empty cells was taken out: seen with nothing hovered.
+    empty = next(k for k, v in sorted(tab.cells.items()) if v == "e")
+    tab.cells[empty] = "o"
+    tab.read({empty}, {"name": "Raven Frost", "base": "Ring", "code": "rin", "rarity": "unique",
+                       "ethereal": False, "sockets": 0, "rolls": [], "review": []})
+    loop.frame(shared)
+    store.close()
+    assert not tab.items and tab.cells[empty] == "e"
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
@@ -156,6 +165,21 @@ def test_a_read_item_is_dropped_only_when_every_cell_reads_empty(tmp_path):
     assert all(g[0:2] == "rr" for g in loop.status()["tabs"][0]["grid"][3:6])
     tab.observe({k: "e" for k in covers})                         # moved
     assert not tab.items
+
+
+def test_a_two_handed_weapon_fills_the_other_hand_of_its_set(tmp_path):
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    loop = capture.Loop(Store(tmp_path / "deckard.db", tmp_path / "state.md"), {},
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    loop.character = "CATHAN"
+    weapon = {"name": "", "base": "Shillelagh", "code": "6lw", "rarity": "normal",
+              "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+    loop.tabs[("Acct", "Online SC", "CATHAN", "equipped", "")] = capture.Worn(
+        {"right hand II": weapon})
+    worn, = loop.status()["tabs"]
+    left = {x["set"]: x["item"] for x in worn["slots"]["left hand"]["sets"]}
+    assert left["I"] is None and left["II"].endswith(", both hands")
 
 
 def test_a_part_read_tab_survives_a_restart(tmp_path):
