@@ -35,3 +35,48 @@ an item is the game's usable/unusable tint, and equipment slots in the reference
 The comparison relies on the fixed art around them.
 
 A frameless box that overlaps a framed one is the same tooltip, and only the framed one is kept.
+
+# Reading a tooltip
+
+`src/deckard/parser.py` reads a tooltip's box into coloured lines by matching the game font's
+glyphs, learned from the checked transcripts in `samples/expected/transcripts.json`. The rulings
+it follows are in `records/decisions.md` ("Tooltips are read by matching the game font's glyphs").
+General OCR misreads this font: it splits the small capitals, reads the crossed O as Ø and the 1
+as I, and drops whole numbers.
+
+## Layout
+
+- **Colours.** Text is drawn in eight exact colours (`TEXT` in the module) and the click hints in
+  a ninth, (209, 209, 209). A pixel within 10 of one, per channel, is ink. The item art and the
+  panel showing through a tooltip rarely match exactly, so the colour mask removes them, except
+  for grey (150, 150, 150), which art often matches.
+- **Lines.** Body lines lie on a 36 px pitch from the box top, with ink in rows 16-35 of each band.
+  The body ends 16 px below its last band at the hint divider, or 15 px at the frame. Hints lie on
+  the same pitch from the divider. A box that does not fit this layout raises.
+
+## Matching
+
+A glyph is a bitmap of ink, the line window's height by the glyph's width. The game places text at
+fractions of a pixel, so one character has several bitmaps.
+
+A line is read left to right by dynamic programming over its columns. Skipping a column costs its
+ink. Placing a glyph costs its mismatched pixels plus a fixed cost per glyph, and the reading with
+the least total cost is kept. A gap of 15 px or more between glyphs is a word space; gaps within a
+word are narrower. A glyph's colour is the most common colour of its ink, and consecutive glyphs of
+one colour form a span.
+
+Two rules remove art read as text:
+- Grey glyphs are dropped from a line that holds any other colour. Grey text in the samples
+  always fills a whole line, an item's base name.
+- A word made only of `.`, `,` and `'` is dropped at either end of a line.
+
+## Learning the glyphs
+
+`uv run deckard-glyphs <samples>` writes `src/deckard/data/glyphs.npz`. It learns in two passes:
+1. It cuts glyphs from lines whose empty columns split them into exactly one piece per character.
+2. It reads every line with those glyphs and adds the placed glyphs of each line read exactly.
+
+`tests/test_parser.py` checks that the file is current and that every sample tooltip reads as
+transcribed. `uv run deckard-glyphs <samples> --holdout` reads each screenshot with glyphs learned
+from the others and lists the lines it misreads. Its misses are characters that appear in only
+one or two screenshots, which is why a new sample showing a rare character is worth adding.

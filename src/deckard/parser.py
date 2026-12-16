@@ -1,0 +1,270 @@
+"""Reads an item tooltip into coloured lines by matching the game font's glyphs (method:
+docs/tooltip.md, "Reading a tooltip").
+
+The output form is ruled in records/decisions.md: per body line a list of [text, colour] spans, a
+blank line as an empty list, the click hints as a separate list of strings.
+"""
+
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+from PIL import Image
+
+from deckard.tooltip import Tooltip
+
+# Exact core pixel values of the tooltip text colours; antialiased edge pixels fall outside TOL.
+TEXT = {"white": (255, 255, 255), "blue": (157, 157, 255), "gold": (255, 252, 169),
+        "yellow": (255, 255, 143), "green": (0, 255, 0), "grey": (150, 150, 150),
+        "red": (255, 111, 111), "orange": (255, 237, 0)}
+HINT = {"hint": (209, 209, 209)}
+TOL = 10            # L-inf distance to a palette colour that counts as text
+PITCH = 36          # px between lines, from the box top for the body and the divider for hints
+TEXT_TOP, TEXT_BOTTOM = 12, 38   # rows of a line's window, relative to its band's top
+BODY_FOOT = (15, 16)             # px below the last body band: to the frame, or to the divider
+GLYPH_COST = 4      # cost of placing a glyph, against one mismatched pixel
+SPACE = 15          # px of gap between glyphs that is a word space; glyph gaps are narrower
+MARKS = set(".,'")  # a word of these alone at either end of a line is art, not text
+NOISE = "grey"      # art matches this colour; grey glyphs count only on an all-grey line
+
+GLYPHS = Path(__file__).parent / "data" / "glyphs.npz"
+
+
+@dataclass(frozen=True)
+class Glyph:
+    char: str
+    bits: np.ndarray    # (TEXT_BOTTOM - TEXT_TOP) x width bool
+
+
+def load_glyphs(path: Path = GLYPHS) -> list[Glyph]:
+    with np.load(path) as z:
+        chars, widths, bits = z["chars"], z["widths"], z["bits"]
+    h = TEXT_BOTTOM - TEXT_TOP
+    flat = np.unpackbits(bits).astype(bool)
+    out, at = [], 0
+    for ch, w in zip(chars, widths):
+        n = h * int(w)
+        out.append(Glyph(str(ch), flat[at:at + n].reshape(h, int(w))))
+        at += n
+    return out
+
+
+def save_glyphs(glyphs: list[Glyph], path: Path = GLYPHS) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, chars=np.array([g.char for g in glyphs]),
+                        widths=np.array([g.bits.shape[1] for g in glyphs], np.int32),
+                        bits=np.packbits(np.concatenate([g.bits.ravel() for g in glyphs])))
+
+
+def _classes(rgb: np.ndarray, l, t, r, b, palette: dict) -> np.ndarray:
+    """Palette index of each pixel in rows t..b, columns l..r, or -1; padded below so every
+    line window fits."""
+    crop = rgb[t:b + 1, l:r + 1].astype(np.int16)
+    pal = np.array(list(palette.values()), np.int16)
+    dist = np.abs(crop[:, :, None] - pal[None, None]).max(3)
+    cls = np.where(dist.min(2) <= TOL, dist.argmin(2), -1)
+    return np.pad(cls, ((0, TEXT_BOTTOM), (0, 0)), constant_values=-1)
+
+
+def _windows(rgb: np.ndarray, tip: Tooltip):
+    """(body windows, hint windows): each a (palette names, class window) pair per line."""
+    body_h = tip.body_bottom - tip.top
+    if body_h % PITCH not in BODY_FOOT:
+        raise ValueError(f"tooltip {tip} body height {body_h} is not lines of {PITCH} px plus "
+                         f"{BODY_FOOT}")
+    n_lines = body_h // PITCH
+    hint_h = tip.bottom - tip.body_bottom
+    if hint_h and hint_h % PITCH != BODY_FOOT[1]:
+        raise ValueError(f"tooltip {tip} hint height {hint_h} is not lines of {PITCH} px plus "
+                         f"{BODY_FOOT[1]}")
+    n_hints = hint_h // PITCH
+    body = _classes(rgb, tip.left, tip.top, tip.right, tip.body_bottom, TEXT)
+    hint = _classes(rgb, tip.left, tip.body_bottom, tip.right, tip.bottom, HINT)
+    cut = lambda cls, i: cls[i * PITCH + TEXT_TOP:i * PITCH + TEXT_BOTTOM]
+    return ([(list(TEXT), cut(body, i)) for i in range(n_lines)],
+            [(list(HINT), cut(hint, i)) for i in range(n_hints)])
+
+
+def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
+    """[(char, x0, x1, colour)] that explains the window's ink at least cost: a skipped column
+    costs its ink, a placed glyph its mismatched pixels plus GLYPH_COST."""
+    ink = cls >= 0
+    H, W = ink.shape
+    f = ink.astype(np.float32)
+    total = f.sum(0)
+    by_width = defaultdict(list)
+    for g in glyphs:
+        if g.bits.shape[1] <= W:
+            by_width[g.bits.shape[1]].append(g)
+    best = {}
+    for w, gs in by_width.items():
+        win = sliding_window_view(f, (H, w))[0]
+        T = np.stack([g.bits for g in gs]).astype(np.float32)
+        xor = (np.convolve(total, np.ones(w, np.float32), "valid")[None]
+               + T.sum((1, 2))[:, None] - 2 * np.einsum("xhw,nhw->nx", win, T, optimize=True))
+        k = xor.argmin(0)
+        best[w] = (xor[k, np.arange(xor.shape[1])], [gs[j].char for j in k])
+    cost = np.full(W + 1, np.inf)
+    cost[0] = 0
+    back: list = [None] * (W + 1)
+    for x in range(W):
+        if cost[x] == np.inf:
+            continue
+        c = cost[x] + total[x]
+        if c < cost[x + 1]:
+            cost[x + 1], back[x + 1] = c, (x, None)
+        for w, (bx, bc) in best.items():
+            if x < len(bx):
+                c = cost[x] + bx[x] + GLYPH_COST
+                if c < cost[x + w]:
+                    cost[x + w], back[x + w] = c, (x, bc[x])
+    out = []
+    x = W
+    while x > 0:
+        px, ch = back[x]
+        if ch is not None:
+            c = cls[:, px:x]
+            c = c[c >= 0]
+            out.append((ch, px, x, names[np.bincount(c, minlength=len(names)).argmax()]))
+        x = px
+    out.reverse()
+    if any(g[3] != NOISE for g in out):
+        out = [g for g in out if g[3] != NOISE]
+    return _trim(out)
+
+
+def _words(glyphs):
+    words, prev = [], None
+    for g in glyphs:
+        if prev is None or g[1] - prev >= SPACE:
+            words.append([])
+        words[-1].append(g)
+        prev = g[2]
+    return words
+
+
+def _trim(glyphs):
+    words = _words(glyphs)
+    while words and all(g[0] in MARKS for g in words[0]):
+        words.pop(0)
+    while words and all(g[0] in MARKS for g in words[-1]):
+        words.pop()
+    return [g for w in words for g in w]
+
+
+def _spans(glyphs) -> list[list[str]]:
+    """[[text, colour]]; a word space joins the span before it."""
+    out: list[list[str]] = []
+    prev = None
+    for ch, x0, x1, col in glyphs:
+        sp = " " if prev is not None and x0 - prev >= SPACE else ""
+        if out and out[-1][1] == col:
+            out[-1][0] += sp + ch
+        else:
+            if out:
+                out[-1][0] += sp
+            out.append([ch, col])
+        prev = x1
+    return out
+
+
+def read(rgb: np.ndarray, tip: Tooltip, glyphs: list[Glyph]) -> dict:
+    """{"lines": [[[text, colour], ...], ...], "hints": [text, ...]} for one tooltip."""
+    body, hints = _windows(rgb, tip)
+    return {"lines": [_spans(_match(c, n, glyphs)) for n, c in body],
+            "hints": ["".join(s[0] for s in _spans(_match(c, n, glyphs))) for n, c in hints]}
+
+
+# Learning the glyphs from checked transcripts.
+
+def labelled(samples: Path) -> list[tuple[str, list[str], np.ndarray, str]]:
+    """(shot, palette names, class window, expected text) for every body and hint line of every
+    sample tooltip, from samples/expected."""
+    boxes = json.loads((samples / "expected" / "tooltips.json").read_text(encoding="utf-8"))
+    tr = json.loads((samples / "expected" / "transcripts.json").read_text(encoding="utf-8"))
+    out = []
+    for shot, tips in tr.items():
+        rgb = np.asarray(Image.open(samples / "screens" / f"{shot}.png").convert("RGB"))
+        found = sorted(boxes[shot])
+        if len(found) != len(tips):
+            raise ValueError(f"{shot}: {len(found)} boxes but {len(tips)} transcripts")
+        for box, tip in zip(found, tips):
+            body, hints = _windows(rgb, Tooltip(*box))
+            if len(body) != len(tip["lines"]) or len(hints) != len(tip["hints"]):
+                raise ValueError(f"{shot} {box}: {len(body)} lines and {len(hints)} hints in the "
+                                 f"box, {len(tip['lines'])} and {len(tip['hints'])} transcribed")
+            for (n, c), ln in zip(body, tip["lines"]):
+                out.append((shot, n, c, "".join(s[0] for s in ln)))
+            for (n, c), h in zip(hints, tip["hints"]):
+                out.append((shot, n, c, h))
+    return out
+
+
+def learn(lines) -> list[Glyph]:
+    """Glyphs from labelled lines. First from lines whose empty columns cut them into one piece
+    per non-space character; then, reading every line with those, from the placed glyphs of each
+    line read exactly. Identical bitmaps of one character are kept once."""
+    seen: dict[tuple, Glyph] = {}
+
+    def add(ch, bits):
+        key = (ch, bits.shape[1], bits.tobytes())
+        if key not in seen:
+            seen[key] = Glyph(ch, bits.copy())
+
+    for _, _, cls, text in lines:
+        chars = text.replace(" ", "")
+        if not chars:
+            continue
+        ink = cls >= 0
+        d = np.diff(np.concatenate(([0], ink.any(0).astype(np.int8), [0])))
+        st, en = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        if len(st) == len(chars):
+            for ch, s, e in zip(chars, st, en):
+                add(ch, ink[:, s:e])
+    first = list(seen.values())
+    for _, names, cls, text in lines:
+        if not text:
+            continue
+        got = _match(cls, names, first)
+        if "".join(s[0] for s in _spans(got)) == text:
+            for ch, x0, x1, _ in got:
+                add(ch, cls[:, x0:x1] >= 0)
+    return sorted(seen.values(), key=lambda g: (g.char, g.bits.shape[1], g.bits.tobytes()))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Learn the tooltip glyphs from the sample library.")
+    ap.add_argument("samples", type=Path, help="the sample library folder")
+    ap.add_argument("--holdout", action="store_true",
+                    help="instead, read each screenshot with glyphs learned from the others and "
+                         "print the lines read exactly")
+    args = ap.parse_args(argv)
+    lines = labelled(args.samples)
+    if not args.holdout:
+        glyphs = learn(lines)
+        save_glyphs(glyphs)
+        print(f"{len(glyphs)} glyphs written to {GLYPHS}")
+        return 0
+    exact = total = 0
+    for shot in sorted({s for s, *_ in lines}):
+        glyphs = learn([ln for ln in lines if ln[0] != shot])
+        for _, names, cls, text in (ln for ln in lines if ln[0] == shot):
+            if not text:
+                continue
+            got = "".join(s[0] for s in _spans(_match(cls, names, glyphs)))
+            total += 1
+            exact += got == text
+            if got != text:
+                print(f"{shot}: read {got!r}, transcribed {text!r}")
+    print(f"{exact} of {total} lines read exactly with glyphs from the other screenshots")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
