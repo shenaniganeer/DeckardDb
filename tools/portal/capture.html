@@ -34,6 +34,14 @@
   .slot div { overflow: hidden; text-overflow: ellipsis; }
   .sets { position: absolute; display: flex; gap: 2px; font-size: 9px; }
   .sets span { flex: 1; text-align: center; border-radius: 2px; color: #fff; }
+  .tabrow { display: flex; gap: 2px; margin: 0 0 8px; }
+  .tabrow button { flex: 1; padding: 2px 6px; border-radius: 4px 4px 0 0; font-size: 12px;
+                   background: #3a3b42; color: #c9c9cf; border-bottom: 3px solid #4a4b52; }
+  .tabrow button.on { background: #50525c; color: #fff; }
+  .tabrow button.r { border-bottom-color: #2f9e44; }
+  .tabrow button.u { border-bottom-color: #f08c00; }
+  .pages { justify-content: center; }
+  .pages button { flex: 0 0 32px; border-radius: 4px; }
   .key { display: flex; gap: 16px; margin: 0 0 12px; font-size: 13px; }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
 </style>
@@ -116,6 +124,7 @@ function doll(slots) {
 }
 
 function show(s) {
+  latest = s;
   $("armed").textContent = !s.running ? "Not running"
     : (s.armed ? "On" : "Off (press the capture key in the game)")
       + (s.running === "elsewhere" ? ", started outside this page" : "");
@@ -139,7 +148,9 @@ function show(s) {
   const who = t => [t.account, t.realm, t.character].join("|");
   const worn = new Map((s.tabs || []).filter(t => t.container === "equipped").map(t => [who(t), t]));
   const inventories = new Set((s.tabs || []).filter(t => t.container === "inventory").map(who));
-  const shown = (s.tabs || []).filter(t => t.container !== "equipped").concat(
+  const stash = (s.tabs || []).filter(t => t.container === "stash");
+  if (stash.length) left.appendChild(stashPanel(stash));
+  const shown = (s.tabs || []).filter(t => !["equipped", "stash"].includes(t.container)).concat(
     [...worn.values()].filter(t => !inventories.has(who(t))).map(t => ({...t, container: "inventory"})));
   for (const t of shown) {
     const tabs = t.container === "inventory" ? right : left;
@@ -149,6 +160,58 @@ function show(s) {
     h.textContent = title(t);
     box.appendChild(h);
     if (t.container === "inventory" && worn.has(who(t))) box.appendChild(doll(worn.get(who(t)).slots));
+    contents(t, box);
+    tabs.appendChild(box);
+  }
+}
+
+// The stash as in the game: a row of tabs, and under Shared a row of its pages; one tab shows at a
+// time. The tab and page picked are kept in the browser.
+const STASH_TABS = ["personal", "shared", "gems", "materials", "runes"];
+const PAGES = ["1", "2", "3", "4", "5"];
+let latest = null;          // the status last shown, redrawn when a tab is picked
+function state(t) {
+  if (!t) return "";
+  if (t.grid ? t.grid.join("").includes("u") : t.unseen && t.unseen.length) return "u";
+  return t.stored ? "r" : "u";
+}
+function tabRow(names, label, picked, stateOf, pick, extra) {
+  const row = document.createElement("div");
+  row.className = "tabrow" + (extra ? " " + extra : "");
+  for (const n of names) {
+    const b = document.createElement("button");
+    b.textContent = label(n);
+    b.className = [n === picked ? "on" : "", stateOf(n)].join(" ").trim();
+    b.addEventListener("click", () => { pick(n); show(latest); });
+    row.appendChild(b);
+  }
+  return row;
+}
+function stashPanel(tabs) {
+  const byName = new Map(tabs.map(t => [t.tab, t]));
+  const tab = localStorage.getItem("stashTab") || "personal";
+  const page = localStorage.getItem("stashPage") || "1";
+  const box = document.createElement("div");
+  box.className = "tab";
+  const h = document.createElement("h2");
+  box.appendChild(h);
+  box.appendChild(tabRow(STASH_TABS, n => n[0].toUpperCase() + n.slice(1), tab, n => {
+    if (n !== "shared") return state(byName.get(n));
+    const all = PAGES.map(p => state(byName.get("shared " + p)));
+    return all.every(x => x === "r") ? "r" : all.some(x => x) ? "u" : "";
+  }, n => localStorage.setItem("stashTab", n)));
+  const name = tab === "shared" ? "shared " + page : tab;
+  if (tab === "shared")
+    box.appendChild(tabRow(PAGES, p => p, page, p => state(byName.get("shared " + p)),
+                           p => localStorage.setItem("stashPage", p), "pages"));
+  const t = byName.get(name);
+  h.textContent = t ? title(t) : "Stash, " + name;
+  if (t) contents(t, box);
+  else box.appendChild(Object.assign(document.createElement("div"), {textContent: "Not seen yet"}));
+  return box;
+}
+
+function contents(t, box) {
     if (t.grid) {
       const g = document.createElement("div");
       g.className = "grid";
@@ -164,8 +227,6 @@ function show(s) {
       p.textContent = t.unseen.length ? t.unseen.length + " slots not yet seen" : "Every slot read";
       box.appendChild(p);
     }
-    tabs.appendChild(box);
-  }
 }
 
 // Each request is held by the portal until the status changes, so the page redraws on a change.
