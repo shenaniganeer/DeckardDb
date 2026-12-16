@@ -34,7 +34,7 @@ _PAIRS = {"strModColdDamageRange": ("cold-min", "cold-max"),
           "strModMagicDamageRange": ("mag-min", "mag-max")}
 # item_addclassskills names one string per class, by the class index in the prop's val1.
 _CLASS_SKILL_KEYS = ["ModStr3a", "ModStr3d", "ModStr3c", "ModStr3b", "ModStr3e",
-                     "ModStre8a", "ModStre8b"]
+                     "ModStre8a", "ModStre8b", "ModStrge9"]
 # Props whose min and max are not a value range (a chance and a skill level, charges and a level,
 # a damage pair, a duration): the line's value is not checked against them.
 _NOT_A_RANGE = {"hit-skill", "gethit-skill", "att-skill", "kill-skill", "death-skill",

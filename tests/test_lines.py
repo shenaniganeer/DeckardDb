@@ -27,6 +27,14 @@ def test_splits_class_only_and_per_level():
     assert (m.key, m.numbers, m.per_level) == ("ModStr5q", (33,), True)
 
 
+def test_a_class_only_single_skill_names_the_whole_skill():
+    for line, name in (("+1 to Flame Wave (Warlock Only)", "flame wave"),
+                       ("+3 to Whirlwind (Barbarian Only)", "whirlwind")):
+        got = {(m.key, m.texts) for m in lines.match(line)}
+        assert ("ItemModifierClassSkill", (name,)) in got
+        assert all(t == (name,) for _, t in got)
+
+
 def test_single_skill_beats_class_skill():
     m = lines.match("+4 to Critical Strike")[0]
     assert (m.key, m.texts) == ("ItemModifierNonClassSkill", ("critical strike",))
