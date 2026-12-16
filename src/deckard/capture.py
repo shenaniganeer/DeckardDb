@@ -177,6 +177,10 @@ class Tab:
     cells: dict[tuple[int, int], str] = field(default_factory=dict)
     items: dict[str, tuple[dict, frozenset]] = field(default_factory=dict)
     stored: dict | None = None
+    saved: tuple | None = None                  # the progress last saved, while unfinished
+
+    def progress(self) -> tuple[dict[str, str], list[str]]:
+        return ({f"{c},{r}": v for (c, r), v in self.cells.items()}, sorted(self.items))
 
     def observe(self, seen: dict[tuple[int, int], str]):
         for k, v in seen.items():
@@ -246,8 +250,10 @@ class Loop:
     def seed(self):
         """Starts each stored tab as read: a tab is stored only once every cell or slot has been
         seen, so its items' cells are read and every other cell was empty, and a slot not stored
-        held none."""
-        for key, stored in self.store.tabs().items():
+        held none. An unfinished grid tab starts where its saved progress left it."""
+        tabs, progress = self.store.tabs(), self.store.progress()
+        for key in tabs.keys() | progress.keys():
+            stored = tabs.get(key, {})
             container, name = key[3], key[4]
             if container == "equipped":
                 self.tabs[key] = Worn({k: v[0] for k, v in stored.items()})
@@ -264,6 +270,13 @@ class Loop:
                     covers = frozenset((c + i, r + j) for i in range(w) for j in range(h))
                     tab.items[cell] = (record, covers)
                     tab.cells.update(dict.fromkeys(covers, "o"))
+                if key in progress:
+                    # Stored items outside this pass's reads may since have moved, so they
+                    # count as unread.
+                    cells, read = progress[key][0], set(progress[key][1])
+                    tab.cells = {tuple(map(int, k.split(","))): v for k, v in cells.items()}
+                    tab.items = {k: v for k, v in tab.items.items() if k in read}
+                    tab.saved = tab.progress()
                 self.tabs[key] = tab
 
     def realm(self) -> str | None:
@@ -390,20 +403,25 @@ class Loop:
                         return (f"{record['name']}: its tooltip was placed by centring, but the "
                                 "item is not centred under it; not read.")
                 cell = tab.read(covers, record)
+                self.store.put(Place(*key, cell), record)
                 self.last = f"{record['name']}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)
         return None
 
     def _flush(self, key, grid):
-        """Replaces the tab's stored items once every occupied cell has been read."""
+        """Replaces the tab's stored items once every occupied cell has been read; until then,
+        saves how far it has been read."""
         tab = self.tabs[key]
         if tab.unread(grid):
+            if (now := tab.progress()) != tab.saved:
+                self.store.save_progress(key, *now)
+                tab.saved = now
             return
         now = {cell: (rec, 1) for cell, (rec, _) in tab.items.items()}
-        if now != tab.stored:
+        if now != tab.stored or tab.saved is not None:
             self.store.replace_tab(*key, now)
-            tab.stored = now
+            tab.stored, tab.saved = now, None
 
     def _fixed(self, rgb, where, name, covered):
         key = (*where, "", "stash", name)
