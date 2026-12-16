@@ -156,7 +156,11 @@ The name line's colour gives the rarity:
 - A unique or set name is the display string of the entry's `index`, which is a string key; the
   entry kept is the one whose base displays as the base line ("Aldur's Rhythm" is keyed
   "Aldur's Gauntlet"). The base code is the entry's, so a Renewed sunder charm, which shows
-  "Grand Charm", has its own code.
+  "Grand Charm", has its own code. Where several entries share the name and base (the eight
+  Rainbow Facets, by element and by casting on death or on level-up), the one kept is the entry
+  whose props explain every stat line, the cast skill named included; none or several is an
+  error (ruling "Unique and set entries sharing a name and base are told apart by their stat
+  lines").
 - A runeword is the `runes` row whose `Name` displays as the name and whose runes spell the quoted
   line, by each rune's letter string (`r05L`, "Eth").
 - A base name several items share is the item whose `namestr` is its own code.

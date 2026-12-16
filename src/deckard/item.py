@@ -319,6 +319,22 @@ def _one(rows: list[dict], what: str, name: str) -> dict:
     return rows[0]
 
 
+def _entry_tiers(entries: list[dict], stat_lines: list[str], what: str,
+                 name: str) -> list[list[Prop]]:
+    """The props of the unique or set entry the item is. Entries sharing a name and base are told
+    apart by which one's props explain every stat line (docs/tooltip.md, "Identifying the
+    item")."""
+    tiers = [[_expand(_cols(e, "prop{}", "par{}", "min{}", "max{}", 12))] for e in entries]
+    if len(tiers) > 1:
+        tiers = [t for t in tiers
+                 if not any(r["reason"].startswith("matches no ")
+                            for r in _check_rolls(stat_lines, t, name)[1])]
+    if len(tiers) != 1:
+        raise ValueError(f"{what} {name!r}: {len(tiers)} of {len(entries)} table entries "
+                         "explain every stat line")
+    return tiers[0]
+
+
 @cache
 def _affix_names(table: str, field: str) -> frozenset[str]:
     return frozenset(_norm(_name(r[field])) for r in tables.table(table).values() if r.get(field))
@@ -361,10 +377,11 @@ def build(tip_lines: list) -> dict:
         rarity, base, head = ("unique" if colour == "gold" else "set"), _text(second), 2
         table = _uniques() if colour == "gold" else _sets()
         field = "code" if colour == "gold" else "item"
-        entry = _one([r for r in table.get(_norm(name), [])
-                      if _norm(_base_name(r[field])) == _norm(base)], rarity, name)
-        code = entry[field]
-        tiers = [_expand(_cols(entry, "prop{}", "par{}", "min{}", "max{}", 12))]
+        entries = [r for r in table.get(_norm(name), [])
+                   if _norm(_base_name(r[field])) == _norm(base)]
+        if not entries:
+            raise ValueError(f"{rarity} {name!r} matches 0 table entries")
+        code = entries[0][field]
     elif colour in ("yellow", "orange") and second and second[0][1] == colour:
         rarity, base, head = ("rare" if colour == "yellow" else "crafted"), _text(second), 2
         code = _base_code(base)
@@ -399,6 +416,8 @@ def build(tip_lines: list) -> dict:
         else:
             stat_lines.append(text)
 
+    if rarity in ("unique", "set"):
+        tiers = _entry_tiers(entries, stat_lines, rarity, name)
     if tiers is not None:
         rolls, more = _check_rolls(stat_lines, tiers, name)
     else:

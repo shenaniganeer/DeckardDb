@@ -210,3 +210,10 @@ the screen's bottom edge. A tooltip with no hovered item is not found. In any fr
 tooltip is found, with or without a hovered item, the loop observes no grid cells, since a tooltip
 it did not find would make the cells under it read empty (user, 2026-12-16). The Gems, Materials
 and Runes tabs show no hover tint, so their frames keep the whole-screen search.
+
+## Unique and set entries sharing a name and base are told apart by their stat lines (2026-12-16, User)
+
+The item tables hold eight Rainbow Facets with the same name and Jewel base; they differ by element
+and by casting their skill on death or on level-up. The entry kept is the one whose props explain
+every stat line on the tooltip, the cast skill and its trigger included; when none or several do,
+the read fails loudly. The user confirmed the Facets are separated by element.

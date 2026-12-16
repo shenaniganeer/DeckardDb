@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from deckard import item
 
 # shot: (name, base code, rarity, ethereal, sockets), read off the screenshots.
@@ -72,6 +74,29 @@ def test_reviews_only_lines_no_table_explains(samples):
 def test_a_gold_quest_item_is_no_unique():
     rec = item.build([[["Horadric Cube", "gold"]]])
     assert (rec["name"], rec["code"], rec["rarity"]) == ("Horadric Cube", "box", "quest")
+
+
+def _facet(*stats):
+    return item.build([[["Rainbow Facet", "gold"]], [["Jewel", "gold"]]]
+                      + [[[s, "blue"]] for s in stats])
+
+
+# Eight Rainbow Facet entries share the name and the Jewel base; they differ by element and by
+# casting on death or on level-up. Lines read off a live frame.
+FACET = ["100% Chance to cast level 47 Chain Lightning when you Die",
+         "Adds 1-74 lightning damage", "+3% to Lightning Skill Damage",
+         "-3% to Enemy Lightning Resistance"]
+
+
+def test_entries_sharing_name_and_base_are_told_apart_by_their_stat_lines():
+    rec = _facet(*FACET)
+    assert (rec["code"], rec["rarity"], rec["review"]) == ("jew", "unique", [])
+    assert {x["line"] for x in rec["rolls"]} == set(FACET[2:])
+
+
+def test_no_entry_explaining_every_line_fails_loudly():
+    with pytest.raises(ValueError, match="0 of 8 table entries"):
+        _facet("100% Chance to cast level 47 Chain Lightning when you Level-Up", *FACET[1:])
 
 
 def test_rolls_hold_variable_stats_with_their_range(samples):
