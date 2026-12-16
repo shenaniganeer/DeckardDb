@@ -30,7 +30,10 @@ deckard-counts = "deckard.counts:main"
 deckard-capture = "deckard.capture:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.9.0",
+]
 
 [build-system]
 requires = ["hatchling"]
