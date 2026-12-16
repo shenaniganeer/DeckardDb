@@ -196,3 +196,13 @@ hovered item's centre, only for an item in a grid (not an equipment slot), with 
 directly above or below it, the visible side clear of the screen edge and the mirrored side
 inside the screen; and the item read must prove centred under the box, or it is not read. The
 user warned that not all tooltips are centred on their item.
+
+## The tooltip is looked for only around the hovered item (2026-12-15, User)
+
+A whole-screen search for a frameless tooltip took ~1.4 s a frame, the largest share of a read
+once glyph matching was fast. A tooltip's top lies at its hovered item's bottom, or its bottom at
+the item's top, and it spans the item's centre column (Grief and Oath, equipped: top row 553, their
+slots end at row 556). So the search covers only the rows on one side of each hovered grid item
+or equipment slot. A tooltip with no hovered item is not found; in such a frame the loop observes
+no grid cells, since a tooltip it did not find would make the cells under it read empty. The
+Gems, Materials and Runes tabs show no hover tint, so their frames keep the whole-screen search.
