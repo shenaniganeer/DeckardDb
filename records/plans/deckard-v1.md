@@ -77,9 +77,10 @@ Status: open
   and the realm from the portal's Capture page; `src/deckard/counts.py` reads the Gems,
   Materials and Runes tabs from their slots and printed counts. `tests/test_capture.py` places
   every hovered sample item; method in `docs/capture.md`.
-- Ahead: the user checks the sample counts (draft read by eye, every one reads back), which then
-  go to `samples/expected/counts.json` with a test; the Materials tab's twelve unnamed slots
-  (`[unnamed]` in `src/deckard/data/slots.toml`) need names before that tab is read.
+- Built: every slot of the three tabs is named; `tests/test_counts.py` learns the digit templates
+  from the user-checked `samples/expected/counts.json` and reads every count back. The portal's
+  Capture page starts and stops the loop.
+- Ahead: the user runs the loop against the live game from the Capture page.
 - Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
   one grab.
 - Check: panel detection names the right panel on every fixture screenshot and none on a combat
