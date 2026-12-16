@@ -256,7 +256,11 @@ def test_the_active_weapon_set_is_the_lit_tab(samples):
     # Shot 17's ring tooltip dims the right hand's tabs; the left hand's still show set I.
     right = sets["right hand"]["I"]
     assert capture.weapon_set(shot("shot-17"), sets, lambda box: box == right) == "I"
-    assert capture.weapon_set(shot("shot-17"), sets, lambda box: True) is None
+    # Under a tooltip a hand counts only when its lit tab stands out: the ring tooltip dims the
+    # right hand's lit tab to near its unlit one.
+    assert capture.weapon_set(shot("shot-17"), {"right hand": sets["right hand"]},
+                              lambda box: True) is None
+    assert capture.weapon_set(shot("shot-35"), sets, lambda box: True) == "II"
 
 
 def test_an_items_cells_come_from_its_base_size():

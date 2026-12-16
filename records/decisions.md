@@ -305,3 +305,12 @@ The game draws a greyed copy of a two-handed weapon in the other hand of its wea
 is neither empty nor its own item. The Capture page shows it as held by the weapon. A weapon a
 Barbarian may hold in one hand (`1or2handed` in the weapons table) fills only its own hand, since
 the other hand may hold an item.
+
+## A weapon set tab under a tooltip is read when it stands out (2026-12-16, User)
+
+A weapon's tooltip can cover the I/II tabs above both hands (Valen's Horazon's Secrets in the left
+hand). Under the tooltip's darkening the lit tab still measured 78-83 against the unlit tab's 18
+(92 and 42 when clear), but a tooltip's text can cross a tab. A hand whose tabs a tooltip touches
+therefore counts only when its lit tab is at least twice the other's brightness; otherwise the
+hovered weapon is not read. Shot 17's ring tooltip dims the lit tab to 47 against 36 and does not
+count.
