@@ -97,6 +97,15 @@ def _base_name(code: str) -> str:
     raise ValueError(f"no base item has code {code!r}")
 
 
+def size(code: str) -> tuple[int, int]:
+    """(width, height) in inventory cells of the base item with this code."""
+    for t in ("weapons", "armor", "misc"):
+        row = tables.table(t).get(code)
+        if row is not None and row.get("code") == code:
+            return row["invwidth"], row["invheight"]
+    raise ValueError(f"no base item has code {code!r}")
+
+
 def _by_display(table: str, field: str) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for row in tables.table(table).values():

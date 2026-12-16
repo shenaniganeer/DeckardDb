@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from deckard import counts, item, panels, parser, settings, sheet, tooltip, window
 from deckard.settings import ROOT
@@ -62,16 +63,26 @@ def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple]]:
     return grids, {k: tuple(v) for k, v in data["equipped"].items()}
 
 
+def _ring(rgb: np.ndarray, box) -> np.ndarray:
+    """The pixels of a 4 px ring just inside the box, as int16 rows of (r, g, b)."""
+    x0, y0, x1, y1 = box
+    cell = rgb[y0 + 3:y1 - 2, x0 + 3:x1 - 2].astype(np.int16)
+    return np.concatenate([cell[:4].reshape(-1, 3), cell[-4:].reshape(-1, 3),
+                           cell[:, :4].reshape(-1, 3), cell[:, -4:].reshape(-1, 3)])
+
+
+def _green(ring: np.ndarray) -> float:
+    """The share of the ring's pixels in the hover's green tint."""
+    r, g, b = ring[:, 0], ring[:, 1], ring[:, 2]
+    return float(np.mean((g >= GREEN_MIN) & (g >= TINT * np.maximum(r, b))))
+
+
 def _tint(rgb: np.ndarray, box) -> str:
     """"e" empty, "h" hovered (green), "o" holding an item, from a ring just inside the box: the
     item's art may fill most of it, so a share of green pixels marks the hover. A tooltip over the
     cell darkens it by about half and keeps its hue, so a covered cell reads the same."""
-    x0, y0, x1, y1 = box
-    cell = rgb[y0 + 3:y1 - 2, x0 + 3:x1 - 2].astype(np.int16)
-    ring = np.concatenate([cell[:4].reshape(-1, 3), cell[-4:].reshape(-1, 3),
-                           cell[:, :4].reshape(-1, 3), cell[:, -4:].reshape(-1, 3)])
-    r, g, b = ring[:, 0], ring[:, 1], ring[:, 2]
-    if np.mean((g >= GREEN_MIN) & (g >= TINT * np.maximum(r, b))) >= GREEN_SHARE:
+    ring = _ring(rgb, box)
+    if _green(ring) >= GREEN_SHARE:
         return "h"
     if np.mean(ring.max(axis=1) <= EMPTY_MAX) >= DARK_SHARE:
         return "e"
@@ -93,6 +104,25 @@ def cells(rgb: np.ndarray, grid: Grid) -> dict[tuple[int, int], str]:
 
 def hovered(seen: dict[tuple[int, int], str]) -> set[tuple[int, int]]:
     return {k for k, v in seen.items() if v == "h"}
+
+
+def footprint(size: tuple[int, int], green: np.ndarray) -> frozenset:
+    """The cells an item of `size` (width, height) covers: the placement whose cells' rings hold
+    the most green, from `green`, each cell's green share indexed [column, row]. The hover tints
+    the item's every cell, but art or a tooltip breaks the green within a cell, and green item art
+    or a set item's green text adds some outside, so the hovered cells alone give neither the shape
+    nor always the corner."""
+    w, h = size
+    columns, rows = green.shape
+    if w > columns or h > rows:
+        raise ValueError(f"a {w}x{h} item does not fit a {columns}x{rows} grid")
+    sums = sliding_window_view(green, (w, h)).sum(axis=(2, 3))
+    best = sums.max()
+    ties = np.argwhere(sums == best)
+    if len(ties) > 1:
+        raise ValueError(f"{len(ties)} {w}x{h} placements fit the hovered cells equally")
+    c, r = ties[0]
+    return frozenset((int(c) + i, int(r) + j) for i in range(w) for j in range(h))
 
 
 @dataclass
@@ -213,15 +243,14 @@ class Loop:
         # of every tooltip wins over one seen under a tooltip.
         touched = lambda box: any(counts.overlaps(box, b) for b in covered)
         under = lambda box: max((_share(box, b) for b in covered), default=0) >= UNDER
-        found = []                                  # (under a tooltip, tab key, tab, cells or slot)
+        found = []                                  # (under a tooltip, tab key, tab, grid or slot)
         for key, grid in views:
             seen = cells(rgb, grid)
             tab = self.tabs.setdefault(key, Tab())
             tab.observe({k: v for k, v in seen.items() if not touched(grid.box(*k))})
             for hid in (True, False):
-                hot = {k for k in hovered(seen) if under(grid.box(*k)) == hid}
-                if hot:
-                    found.append((hid, key, tab, hot))
+                if any(under(grid.box(*k)) == hid for k in hovered(seen)):
+                    found.append((hid, key, tab, grid))
         if p.right == "inventory":
             found += [(under(box), None, None, name) for name, box in self.equipped.items()
                       if _tint(rgb, box) == "h"]
@@ -230,14 +259,15 @@ class Loop:
         if len(found) > 1:
             return "More than one item shows as hovered; not read."
         if found and len(tips) == 1:
-            _, key, tab, covers = found[0]
-            slot = covers if tab is None else None
+            _, key, tab, at = found[0]
             record = item.build(parser.read(rgb, tips[0], self.glyphs)["lines"])
-            if slot:
-                self.store.put(Place(*where, self.character, "equipped", "", slot), record)
-                self.last = f"{record['name']}, {slot}"
+            if tab is None:
+                self.store.put(Place(*where, self.character, "equipped", "", at), record)
+                self.last = f"{record['name']}, {at}"
             else:
-                cell = tab.read(covers, record)
+                green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
+                                  for c in range(at.columns)])
+                cell = tab.read(footprint(item.size(record["code"]), green), record)
                 self.last = f"{record['name']}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)
@@ -313,8 +343,12 @@ def _same(a, b) -> bool:
 
 def run(loop: Loop, title: str, key) -> None:
     """Grabs the game window every tick while armed; reads a frame once it is still and differs
-    from the last frame read. Ctrl+C stops it."""
-    import mss
+    from the last frame read. Ctrl+C stops it.
+
+    Frames come through DXGI desktop duplication (dxcam), which copies the composed screen on the
+    graphics card: a GDI grab (mss) takes ~22 ms a frame and stalls the game's own drawing, a
+    DXGI grab ~2.5 ms. It reads the primary monitor only, whose desktop origin is (0, 0)."""
+    import dxcam
     from pynput import keyboard
 
     def on_press(pressed):
@@ -326,7 +360,8 @@ def run(loop: Loop, title: str, key) -> None:
     keyboard.Listener(on_press=on_press, daemon=True).start()
     loop.write_status()
     prev = done = None
-    with mss.mss() as grabber:
+    camera = dxcam.create(output_color="RGB", processor_backend="numpy")
+    try:
         while True:
             time.sleep(TICK_S)
             if not loop.armed:
@@ -337,9 +372,16 @@ def run(loop: Loop, title: str, key) -> None:
             except window.WindowError as e:
                 loop.message = str(e); loop.write_status()
                 continue
-            shot = grabber.grab({"left": rect.left, "top": rect.top, "width": rect.width,
-                                 "height": rect.height})
-            rgb = np.frombuffer(shot.rgb, np.uint8).reshape(shot.height, shot.width, 3)
+            box = (rect.left, rect.top, rect.left + rect.width, rect.top + rect.height)
+            if min(box[:2]) < 0 or box[2] > camera.width or box[3] > camera.height:
+                if loop.message != (msg := "Capture reads the primary monitor only; move the "
+                                           "game there."):
+                    loop.message = msg; loop.write_status()
+                continue
+            # The last frame again when the screen has not changed since the previous grab.
+            rgb = camera.grab(region=box, new_frame_only=False)
+            if rgb is None:
+                continue
             if rgb.shape[1::-1] != panels.SIZE:
                 prev = None
                 if loop.message != (msg := f"the game is {rect.width}x{rect.height}; capture "
@@ -362,6 +404,8 @@ def run(loop: Loop, title: str, key) -> None:
             done = small
             loop.frame(rgb)
             print(loop.message or loop.last, flush=True)
+    finally:
+        camera.release()
 
 
 def main(argv=None) -> int:
