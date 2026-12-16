@@ -102,3 +102,57 @@ game's own capitalization of a string and the tooltip's small capitals differ.
 
 Item names are composed (magic prefix and suffix, rare name pairs, "Superior", a runeword's
 runes), and no single string matches them.
+
+# Identifying the item
+
+`src/deckard/item.py` builds the item record (form ruled in `records/decisions.md`, "A parsed
+item record holds identity, variable rolls and a review list") from a tooltip's lines.
+
+## Rarity and name
+
+The name line's colour gives the rarity:
+
+| Name colour | Rarity | Lines read |
+|---|---|---|
+| gold, third line the quoted runes | runeword | name, grey base, runes |
+| gold | unique | name, gold base |
+| green | set | name, green base |
+| yellow | rare | name pair, yellow base |
+| orange, second line orange | crafted | name pair, orange base |
+| blue | magic | prefix, base and suffix in one line |
+| white, grey or orange (runes) | superior when the name starts "Superior", else normal | name |
+
+- A unique or set name is the display string of the entry's `index`, which is a string key; the
+  entry kept is the one whose base displays as the base line ("Aldur's Rhythm" is keyed
+  "Aldur's Gauntlet"). The base code is the entry's, so a Renewed sunder charm, which shows
+  "Grand Charm", has its own code.
+- A runeword is the `runes` row whose `Name` displays as the name and whose runes spell the quoted
+  line, by each rune's letter string (`r05L`, "Eth").
+- A base name several items share is the item whose `namestr` is its own code.
+- A rare name pair must be a `rareprefix` and a `raresuffix` name, and a magic name a base with an
+  optional `magicprefix` before it and `magicsuffix` after it; any other part goes to review.
+
+## Rolls
+
+Only blue lines are stats; socket and ethereal lines set `sockets` and `ethereal`.
+
+For a unique, set or runeword, each line is explained by the entry's props: a prop writes the
+strings of its stats (`properties` stat1-7, then `itemstatcost` descstrpos, descstrneg and the
+dgrp strings), plus the few strings the game composes from a prop's arguments (`_EXTRA_KEYS`).
+- A runeword's props include its runes' mods for the base (`gems`, weapon, helm or shield mods),
+  and props of one stat add, as the game adds them (Oath's attack speed is the runeword's 30 and
+  Shael's 20).
+- A property group (`propertygroups`, the Renewed charms' affixes) offers alternatives; the line
+  takes one.
+- A line naming a skill takes only the prop of that skill.
+- A line no entry prop writes may come from a superior base (`qualityitems` mods for weapons,
+  shields or armour): Rhyme's enhanced defense and Oath's durability do.
+- A damage range from two props ("Adds 1-4 cold damage") checks each number against its prop.
+
+A line is a roll when its range has a different minimum and maximum, and goes to review when its
+value lies outside the range or no prop writes it. A socketed gem's or jewel's stats show in the
+item's lines and go to review. Props whose min and max are not a value range (on-hit and charged
+skills, damage pairs, repair rate) and per-level lines are not checked.
+
+A superior item is checked against the superior mods. Magic, rare and crafted items keep every
+stat line with its numbers, unchecked: affix range checks are not built.

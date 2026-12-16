@@ -35,6 +35,17 @@ tables and an impossible roll is reported, never stored. Basis: deterministic, f
 beside D2R and no background model server; Windows OCR, measured on the samples, read about half
 the lines and dropped numbers.
 
+## A parsed item record holds identity, variable rolls and a review list (2026-12-15, User)
+
+One record per tooltip: `name` and `base` as game names, with the base's item code; `rarity`
+(unique, set, runeword, rare, crafted, magic, superior or normal); `ethereal`; `sockets`;
+`rolls`, each variable stat with its value, which for uniques, sets and runewords holds only
+stats whose table range has a different minimum and maximum, with that range, and for magic, rare
+and crafted items every stat line; and `review`, each line that matched no game string or whose
+number lies outside its range, with the reason. A record with review entries is still stored.
+Durability, current defense and requirements are not stored: they follow from the base and the
+rolls.
+
 ## The learned glyph file is committed with the code (2026-12-15, User)
 
 `src/deckard/data/glyphs.npz` holds only black-and-white glyph bitmaps, so the app and its test
