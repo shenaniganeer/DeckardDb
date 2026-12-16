@@ -64,10 +64,16 @@ def test_names_the_cube(samples):
     assert got == panels.Panels("cube", "inventory")
 
 
+def test_names_the_character_selection_screen(samples):
+    got = panels.detect(_rgb(samples / "panels" / "menu.png"), panels.load())
+    assert got == panels.Panels(menu=True)
+
+
 def test_anchors_rebuild_from_the_samples(samples):
     """The committed anchors are what `deckard-panels build` cuts from the sample library."""
     refs = {p.stem: _rgb(p) for p in (samples / "references").glob("*.png")}
     refs["cube"] = _rgb(samples / "panels" / "cube.png")
+    refs["menu"] = _rgb(samples / "panels" / "menu.png")
     refs["none-0"] = _rgb(samples / "screens" / "shot-42.png")
     pages = {1: _rgb(samples / "screens" / "shot-07.png"), 2: refs["stash-shared"],
              3: _rgb(samples / "screens" / "shot-06.png"),

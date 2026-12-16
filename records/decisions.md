@@ -271,6 +271,12 @@ the change.
 The stash tile turns to the tab, and on the shared tab the page, the game last showed. A tab
 picked on the page holds until the game shows another.
 
+## Character selection clears the character (2026-12-16, User)
+
+When the game returns to the character selection screen, known by its Options to Exit buttons,
+the loop forgets the character, so the Capture page drops its equipment, inventory and personal
+stash and shows only the shared tabs until a character sheet names the next one.
+
 ## A two-handed weapon fills both hands of its set (2026-12-16, User)
 
 The game draws a greyed copy of a two-handed weapon in the other hand of its weapon set; that hand

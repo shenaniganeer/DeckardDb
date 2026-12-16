@@ -25,6 +25,7 @@ DISTINCT = 10          # mean abs difference from every frame without the panel,
 MATCH = 1.0            # mean abs difference that counts as a match; exact renders measure 0
 MAX_ANCHORS = 128      # per panel variant, spread evenly over those found
 LEFT, RIGHT = (160, 140, 930, 1140), (1630, 140, 2400, 1140)
+MENU = (96, 528, 440, 912)   # the character selection screen's Options .. Exit buttons
 # The gold amounts differ by character and are no part of a panel's look.
 GOLD = [(420, 1020, 670, 1090), (1890, 1010, 2145, 1085)]
 PAGE_LABEL = (488, 964, 600, 990)
@@ -35,18 +36,21 @@ VARIANTS = {
     "character": (["character", "character-advanced"], LEFT),
     "cube": (["cube"], LEFT),
     "inventory": ([f"stash-{t}" for t in STASH_TABS] + ["inventory", "cube"], RIGHT),
+    "menu": (["menu"], MENU),
 }
 
 
 @dataclass(frozen=True)
 class Panels:
     """What is open: `left` is "stash", "character" or "cube", `right` is "inventory"; `tab` names the
-    stash tab; `page` is the shared stash's page, None where its label is covered or unknown."""
+    stash tab; `page` is the shared stash's page, None where its label is covered or unknown;
+    `menu` is the character selection screen, out of the game."""
 
     left: str | None = None
     right: str | None = None
     tab: str | None = None
     page: int | None = None
+    menu: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,7 +141,8 @@ def detect(rgb: np.ndarray, anchors: Anchors) -> Panels:
             page = next((n for n, c in anchors.pages.items()
                          if np.abs(label.astype(np.int16) - c).mean() < MATCH), None)
     return Panels(left="stash" if tab else (left[0] if left else None),
-                  right="inventory" if "inventory" in seen else None, tab=tab, page=page)
+                  right="inventory" if "inventory" in seen else None, tab=tab, page=page,
+                  menu="menu" in seen)
 
 
 def _rgb(path: Path) -> np.ndarray:

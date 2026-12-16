@@ -296,6 +296,15 @@ class Loop:
     def account(self) -> str | None:
         return _setting(self.account_path)
 
+    def leave(self):
+        """At character selection: no character is played, so the status shows only the shared
+        tabs (records/decisions.md, "Character selection clears the character")."""
+        if self.character is None and self.shown is None:
+            return
+        self.character = self.page = self.shown = None
+        self.message = "At character selection."
+        self.write_status()
+
     def frame(self, rgb: np.ndarray):
         """Reads one still frame and writes the status file."""
         try:
@@ -308,6 +317,9 @@ class Loop:
         if rgb.shape[1::-1] != panels.SIZE:
             return f"the game is {rgb.shape[1]}x{rgb.shape[0]}; capture reads 2560x1440 only"
         p = panels.detect(rgb, self.anchors)
+        if p.menu:
+            self.leave()
+            return "At character selection."
         if p.left == "stash":
             self.shown = {"tab": p.tab, "page": p.page}
         if p.left == "character":
@@ -605,6 +617,10 @@ def run(loop: Loop, title: str, key) -> None:
                 p = panels.detect(rgb, loop.anchors)
             except ValueError:
                 p = panels.Panels()
+            if p.menu:
+                loop.leave()
+                prev = done = None
+                continue
             if p == panels.Panels():
                 prev = None                             # nothing open: nothing to read
                 continue
