@@ -40,6 +40,10 @@ https://github.com/blizzhackers/d2data at a pinned commit; the pin moves after e
 Basis: current with the latest patch, MIT-licensed code, and no extraction from the user's own
 game files.
 
+## d2data is pinned at commit 51e7826e67515f4a84583ebaa882339aeeb99758 (2026-12-15, User)
+
+The newest d2data commit when the parser was first built, dated 2026-11-24.
+
 ## The test sample library stays local and untracked until its content is settled (2026-12-15, User)
 
 Samples live in `samples/` at the repository root, which git ignores. When the library is committed
