@@ -31,7 +31,9 @@ BODY_FOOT = (15, 16)             # px below the last body band: to the frame, or
 GLYPH_COST = 4      # cost of placing a glyph, against one mismatched pixel
 SPACE = 15          # px of gap between glyphs that is a word space; glyph gaps are narrower
 MARKS = set(".,'")  # a word of these alone at either end of a line is art, not text
-NOISE = "grey"      # art matches this colour; grey glyphs count only on an all-grey line
+APART = 4 * SPACE   # px; a line is one run of words, so an end word this far from the next is art
+NOISE = "grey"      # art matches this colour, and grey text fills a line alone: a line is its grey
+                    # glyphs when they outnumber the rest, else the rest
 
 GLYPHS = Path(__file__).parent / "data" / "glyphs.npz"
 
@@ -134,9 +136,13 @@ def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
             out.append((ch, px, x, names[np.bincount(c, minlength=len(names)).argmax()]))
         x = px
     out.reverse()
-    if any(g[3] != NOISE for g in out):
-        out = [g for g in out if g[3] != NOISE]
-    return _trim(out)
+    return _trim(_ungrey(out))
+
+
+def _ungrey(glyphs):
+    """The line's grey glyphs when they outnumber the rest, else the rest."""
+    grey = sum(g[3] == NOISE for g in glyphs)
+    return [g for g in glyphs if (g[3] == NOISE) == (2 * grey > len(glyphs))]
 
 
 def _words(glyphs):
@@ -151,9 +157,11 @@ def _words(glyphs):
 
 def _trim(glyphs):
     words = _words(glyphs)
-    while words and all(g[0] in MARKS for g in words[0]):
+    while words and (all(g[0] in MARKS for g in words[0])
+                     or len(words) > 1 and words[1][0][1] - words[0][-1][2] > APART):
         words.pop(0)
-    while words and all(g[0] in MARKS for g in words[-1]):
+    while words and (all(g[0] in MARKS for g in words[-1])
+                     or len(words) > 1 and words[-1][0][1] - words[-2][-1][2] > APART):
         words.pop()
     return [g for w in words for g in w]
 
