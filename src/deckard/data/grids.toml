@@ -37,3 +37,12 @@ gloves = [1700, 584, 1836, 716]
 belt = [1950, 644, 2086, 716]
 "left ring" = [2110, 644, 2180, 716]
 boots = [2200, 584, 2336, 716]
+
+# The weapon set tabs above each hand slot; the active set's tab is drawn lit.
+[weapon_set."right hand"]
+I = [1702, 262, 1762, 284]
+II = [1772, 262, 1832, 284]
+
+[weapon_set."left hand"]
+I = [2202, 262, 2262, 284]
+II = [2272, 262, 2332, 284]

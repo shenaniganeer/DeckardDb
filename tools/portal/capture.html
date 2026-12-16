@@ -28,6 +28,12 @@
   .e { background: #4a4b52; }
   .r { background: #2f9e44; }
   .u { background: #f08c00; }
+  .doll { position: relative; margin-bottom: 12px; }
+  .slot { position: absolute; box-sizing: border-box; border-radius: 4px; padding: 2px 3px;
+          font-size: 10px; line-height: 1.2; overflow: hidden; color: #fff; }
+  .slot div { overflow: hidden; text-overflow: ellipsis; }
+  .sets { position: absolute; display: flex; gap: 2px; font-size: 9px; }
+  .sets span { flex: 1; text-align: center; border-radius: 2px; color: #fff; }
   .key { display: flex; gap: 16px; margin: 0 0 12px; font-size: 13px; }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
 </style>
@@ -69,6 +75,46 @@ function title(t) {
   return where + (t.character ? " (" + t.character + ")" : "") + (t.stored ? ", saved" : "");
 }
 
+// The equipment as on the game's inventory panel, from each slot's box on the 2560x1440 screen.
+// A hand slot has a weapon set tab, I and II, above it, and lists the item read in each set.
+const DOLL_SCALE = 0.47;
+function doll(slots) {
+  const boxes = Object.values(slots).map(s => s.box);
+  const x0 = Math.min(...boxes.map(b => b[0])), y0 = Math.min(...boxes.map(b => b[1])) - 30;
+  const px = v => Math.round(v * DOLL_SCALE) + "px";
+  const d = document.createElement("div");
+  d.className = "doll";
+  d.style.width = px(Math.max(...boxes.map(b => b[2])) - x0);
+  d.style.height = px(Math.max(...boxes.map(b => b[3])) - y0);
+  for (const [name, s] of Object.entries(slots)) {
+    const [l, t, r, b] = s.box;
+    const slot = document.createElement("div");
+    slot.className = "slot " + (s.sets.every(x => x.item) ? "r" : "u");
+    Object.assign(slot.style, {left: px(l - x0), top: px(t - y0), width: px(r - l), height: px(b - t)});
+    slot.title = name;
+    for (const x of s.sets) {
+      const line = document.createElement("div");
+      line.textContent = (x.set ? x.set + " " : "") + (x.item || "not read");
+      slot.appendChild(line);
+    }
+    d.appendChild(slot);
+    if (s.sets.length > 1) {
+      const tabs = document.createElement("div");
+      tabs.className = "sets";
+      Object.assign(tabs.style, {left: px(l - x0), top: px(t - y0 - 28), width: px(r - l)});
+      for (const x of s.sets) {
+        const tab = document.createElement("span");
+        tab.className = x.item ? "r" : "u";
+        tab.textContent = x.set;
+        tab.title = name + ", weapon set " + x.set + (x.item ? ": " + x.item : ": not read");
+        tabs.appendChild(tab);
+      }
+      d.appendChild(tabs);
+    }
+  }
+  return d;
+}
+
 function show(s) {
   $("armed").textContent = !s.running ? "Not running"
     : (s.armed ? "On" : "Off (press the capture key in the game)")
@@ -88,13 +134,21 @@ function show(s) {
   const left = document.createElement("div"), right = document.createElement("div");
   left.className = right.className = "side";
   $("tabs").replaceChildren(left, right);
-  for (const t of s.tabs || []) {
+  // A character's equipment shows in its inventory tile, above the grid; with no inventory read
+  // yet, in a tile of its own.
+  const who = t => [t.account, t.realm, t.character].join("|");
+  const worn = new Map((s.tabs || []).filter(t => t.container === "equipped").map(t => [who(t), t]));
+  const inventories = new Set((s.tabs || []).filter(t => t.container === "inventory").map(who));
+  const shown = (s.tabs || []).filter(t => t.container !== "equipped").concat(
+    [...worn.values()].filter(t => !inventories.has(who(t))).map(t => ({...t, container: "inventory"})));
+  for (const t of shown) {
     const tabs = t.container === "inventory" ? right : left;
     const box = document.createElement("div");
     box.className = "tab";
     const h = document.createElement("h2");
     h.textContent = title(t);
     box.appendChild(h);
+    if (t.container === "inventory" && worn.has(who(t))) box.appendChild(doll(worn.get(who(t)).slots));
     if (t.grid) {
       const g = document.createElement("div");
       g.className = "grid";
@@ -105,7 +159,7 @@ function show(s) {
         g.appendChild(cell);
       }
       box.appendChild(g);
-    } else {
+    } else if (t.unseen) {
       const p = document.createElement("div");
       p.textContent = t.unseen.length ? t.unseen.length + " slots not yet seen" : "Every slot read";
       box.appendChild(p);

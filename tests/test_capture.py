@@ -27,8 +27,8 @@ PLACED = {
     "shot-20": "Small Charm of Vita, inventory 5,0",
     "shot-21": "Sharp Grand Charm, inventory 7,0",
     "shot-22": "Great Wyrm's Ring of Sorcery, stash shared 1 8,5",
-    "shot-23": "Grief, right hand",
-    "shot-24": "Oath, left hand",
+    "shot-23": "Grief, right hand I",
+    "shot-24": "Oath, left hand I",
     "shot-25": "Insight, stash shared 1 0,6",       # the skull helms at 4,0 and 6,0 have green art
     "shot-32": "Superior Dusk Shroud, stash shared 1 2,6",
     "shot-33": "Dusk Shroud, stash personal 2,3",
@@ -69,6 +69,10 @@ def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
     assert "Acct|Online SC||stash|gems|Flawless Emerald|Flawless Emerald|Flawless Emerald|normal|||82" \
         in state
     assert "|stash|gems|Chipped Emerald|" not in state           # none held: no count printed
+    worn, = (t for t in loop.status()["tabs"] if t["container"] == "equipped")
+    assert worn["slots"]["right hand"]["sets"] == [{"set": "I", "item": "Grief"},
+                                                   {"set": "II", "item": None}]
+    assert worn["slots"]["helm"]["sets"] == [{"set": "", "item": "Arreat's Face"}]
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
@@ -92,7 +96,24 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     loop._flush(key, grid)
     state = (tmp_path / "state.md").read_text(encoding="utf-8")
     assert "Raven Frost" not in state and "|1,0|Dwarf Star|" in state
+    # A loop started later begins with the stored tab read.
+    again = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")
+    row, = again.status()["tabs"]
+    assert row["stored"] and row["tab"] == "shared 2"
+    assert row["grid"][0] == "er" + "e" * 8 and "u" not in "".join(row["grid"])
     store.close()
+
+
+def test_the_active_weapon_set_is_the_lit_tab(samples):
+    _, _, sets = capture.load_layout()
+    clear = lambda box: False
+    shot = lambda n: np.asarray(Image.open(samples / "screens" / f"{n}.png").convert("RGB"))
+    assert capture.weapon_set(shot("shot-01"), sets, clear) == "I"
+    assert capture.weapon_set(shot("shot-35"), sets, clear) == "II"
+    # Shot 17's ring tooltip dims the right hand's tabs; the left hand's still show set I.
+    right = sets["right hand"]["I"]
+    assert capture.weapon_set(shot("shot-17"), sets, lambda box: box == right) == "I"
+    assert capture.weapon_set(shot("shot-17"), sets, lambda box: True) is None
 
 
 def test_an_items_cells_come_from_its_base_size():

@@ -72,6 +72,15 @@ class Store:
                              quantity)
         self.write_state()
 
+    def tabs(self) -> dict[tuple, dict[str, tuple[dict, int]]]:
+        """Every stored item, by (account, realm, character, container, tab), then by cell:
+        (record, quantity)."""
+        out: dict[tuple, dict[str, tuple[dict, int]]] = {}
+        for *key, cell, quantity, record in self.con.execute(
+                "SELECT account, realm, character, container, tab, cell, quantity, record FROM item"):
+            out.setdefault(tuple(key), {})[cell] = (json.loads(record), quantity)
+        return out
+
     def _insert(self, p: Place, record: dict, quantity: int):
         self.con.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (p.account, p.realm, p.character, p.container, p.tab, p.cell, quantity,
