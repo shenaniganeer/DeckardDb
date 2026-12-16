@@ -4,6 +4,9 @@
 records/docket/INDEX.md
 docket.html
 samples/
+deckard.db
+deckard_state.md
+deckard_state.tmp
 .venv/
 __pycache__/
 .pytest_cache/
