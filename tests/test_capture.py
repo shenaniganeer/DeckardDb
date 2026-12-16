@@ -81,6 +81,21 @@ def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
     assert worn["slots"]["helm"]["sets"] == [{"set": "", "item": "Arreat's Face"}]
 
 
+def test_a_tab_is_seen_before_any_item_is_hovered(samples, tmp_path):
+    """With nothing hovered and no tooltip on screen, a new tab's every cell is observed."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    for shot in (samples / "screens" / "shot-38.png", samples / "panels" / "shared-4.png"):
+        loop.frame(np.asarray(Image.open(shot).convert("RGB")))
+    store.close()
+    grid = capture.load_layout()[0]["stash"]
+    tab = loop.tabs[("Acct", "Online SC", "", "stash", "shared 4")]
+    assert len(tab.cells) == grid.columns * grid.rows
+
+
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
     loop = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")

@@ -74,6 +74,9 @@ def test_reviews_only_lines_no_table_explains(samples):
 def test_a_gold_quest_item_is_no_unique():
     rec = item.build([[["Horadric Cube", "gold"]]])
     assert (rec["name"], rec["code"], rec["rarity"]) == ("Horadric Cube", "box", "quest")
+    # Flagged unique, not quest, with no unique entry: the Standard of Heroes (live frame).
+    rec = item.build([[["Standard of Heroes", "gold"]], [["Required Level: 90", "white"]]])
+    assert (rec["code"], rec["rarity"]) == ("std", "quest")
 
 
 def test_an_upgraded_set_item_keeps_its_upgraded_base():

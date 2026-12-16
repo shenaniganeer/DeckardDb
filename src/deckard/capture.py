@@ -334,8 +334,8 @@ class Loop:
         seen = {key: cells(rgb, grid) for key, grid in views}
         # The tooltip is looked for only around the hovered grid items and equipment slots
         # (records/decisions.md, "The tooltip is looked for only around the hovered item"); a
-        # frame where none is found observes no grid cells, since cells under a tooltip not found
-        # would read empty.
+        # frame with a hovered item where none is found observes no grid cells, since cells under
+        # a tooltip not found would read empty.
         observe = tips is not None
         beside = None
         if tips is None:
@@ -343,14 +343,23 @@ class Loop:
             if p.right == "inventory":
                 items += [box for box in self.equipped.values() if _tint(rgb, box) == "h"]
             tips = tooltip.near(rgb, self.references, items) if items else []
-            # A tooltip side over empty cells shows nothing; with no tooltip found, one beside the
-            # hovered grid item is looked for with that side mirrored (records/decisions.md, "A
-            # tooltip side that cannot be seen is mirrored about the hovered item").
-            if not tips:
-                beside = _beside(rgb, [grid for _, grid in views])
-                if beside is not None:
-                    tips = tooltip.near(rgb, self.references, [beside], mirrored=True)
-            observe = bool(tips)
+            # With nothing hovered, while a shown tab has cells never seen, the whole frame is
+            # searched, and a frame with no tooltip there observes its cells (records/decisions.md,
+            # "A tab's cells are seen before any item is hovered").
+            unseen = any(len(self.tabs[k].cells) < grid.columns * grid.rows
+                         if k in self.tabs else True for k, grid in views)
+            if not items and unseen:
+                tips = tooltip.find(rgb, self.references)
+                observe = not tips
+            else:
+                # A tooltip side over empty cells shows nothing; with no tooltip found, one beside
+                # the hovered grid item is looked for with that side mirrored (records/decisions.md,
+                # "A tooltip side that cannot be seen is mirrored about the hovered item").
+                if not tips:
+                    beside = _beside(rgb, [grid for _, grid in views])
+                    if beside is not None:
+                        tips = tooltip.near(rgb, self.references, [beside], mirrored=True)
+                observe = bool(tips)
         covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
         # A tooltip's text and darkening make the cells under it unreliable as empty or not; the
         # hover's green shows through, but so does a set item's green text, so a hover seen clear

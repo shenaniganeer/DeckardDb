@@ -35,9 +35,11 @@ the cells under it, keeping their hue, so a hover under a tooltip still shows. B
 equipment slots, a hover clear of every tooltip wins over one under a tooltip.
 
 The tooltip is looked for only around each hovered grid item (each group of touching hovered
-cells) and hovered equipment slot (`tooltip.near`, docs/tooltip.md). A frame where none is found
-observes no grid cells, since cells under a tooltip not found would read empty. The Gems,
-Materials and Runes tabs show no hover tint, so their frames search the whole screen.
+cells) and hovered equipment slot (`tooltip.near`, docs/tooltip.md). A frame with a hovered item
+where none is found observes no grid cells, since cells under a tooltip not found would read
+empty. A frame with nothing hovered, while a shown tab has cells never seen, searches the whole
+screen (`tooltip.find`) and observes the cells when it finds no tooltip. The Gems, Materials and
+Runes tabs show no hover tint, so their frames search the whole screen.
 
 A frameless tooltip whose side lies over empty, near-black cells shows no edge there. With no
 tooltip found and a grid item hovered, the loop asks `tooltip.near` for one directly above or below

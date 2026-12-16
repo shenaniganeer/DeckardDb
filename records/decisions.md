@@ -206,10 +206,24 @@ slots end at row 556). A tooltip too tall to fit either way is drawn up from the
 edge over its item (the belt, gloves, Aldur's Advance, Insight and Immortal King's Detail
 samples); the user added this placement on 2026-12-16. So the search covers only the rows on one
 side of each hovered grid item or equipment slot, or, for that third placement, the rows up from
-the screen's bottom edge. A tooltip with no hovered item is not found. In any frame where no
-tooltip is found, with or without a hovered item, the loop observes no grid cells, since a tooltip
-it did not find would make the cells under it read empty (user, 2026-12-16). The Gems, Materials
-and Runes tabs show no hover tint, so their frames keep the whole-screen search.
+the screen's bottom edge. A tooltip with no hovered item is not found. In a frame with a hovered
+item where no tooltip is found, the loop observes no grid cells, since a tooltip it did not find
+would make the cells under it read empty (user, 2026-12-16); a frame with nothing hovered follows
+"A tab's cells are seen before any item is hovered". The Gems, Materials and Runes tabs show no
+hover tint, so their frames keep the whole-screen search.
+
+## A tab's cells are seen before any item is hovered (2026-12-16, User)
+
+A shared stash page showed every cell unread until several items had been hovered, because frames
+with nothing hovered observed no cells. In a frame with no hovered cell, while a shown grid tab
+still has cells never seen, the whole screen is searched for a tooltip (about 1.4 s a frame, only
+until the tab is seen), and the tab's cells are observed when none is found.
+
+## A gold base item with no unique entry is a quest item (2026-12-16, User)
+
+The Standard of Heroes has a gold name but no uniqueitems entry; d2data gives its base row the
+`ques` type and flags it `unique`, not `quest`. A gold name that is a base row flagged `quest`, or
+flagged `unique` with no uniqueitems entry of that name, is read as that base with rarity "quest".
 
 ## Unique and set entries sharing a name and base are told apart by their stat lines (2026-12-16, User)
 
