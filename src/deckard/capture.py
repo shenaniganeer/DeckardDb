@@ -298,8 +298,17 @@ def _setting(path: Path) -> str | None:
         return None
 
 
-def _small(rgb: np.ndarray) -> np.ndarray:
-    return rgb[::STEP, ::STEP].astype(np.int16)
+def _small(rgb: np.ndarray, p: panels.Panels) -> np.ndarray:
+    """Every STEP-th pixel of the open panels' areas."""
+    boxes = ([panels.LEFT] if p.left else []) + ([panels.RIGHT] if p.right else [])
+    return np.concatenate([rgb[y0:y1:STEP, x0:x1:STEP].reshape(-1, 3)
+                           for x0, y0, x1, y1 in boxes]).astype(np.int16)
+
+
+def _same(a, b) -> bool:
+    """Whether two (panels, sample) views show the same panels and a still picture."""
+    return (a is not None and a[0] == b[0]
+            and np.abs(a[1] - b[1]).mean() < STILL)
 
 
 def run(loop: Loop, title: str, key) -> None:
@@ -331,14 +340,25 @@ def run(loop: Loop, title: str, key) -> None:
             shot = grabber.grab({"left": rect.left, "top": rect.top, "width": rect.width,
                                  "height": rect.height})
             rgb = np.frombuffer(shot.rgb, np.uint8).reshape(shot.height, shot.width, 3)
-            small = _small(rgb)
-            still = prev is not None and np.abs(small - prev).mean() < STILL
-            prev = small
-            if not still or (done is not None and np.abs(small - done).mean() < STILL):
+            if rgb.shape[1::-1] != panels.SIZE:
+                prev = None
+                if loop.message != (msg := f"the game is {rect.width}x{rect.height}; capture "
+                                           "reads 2560x1440 only"):
+                    loop.message = msg; loop.write_status()
                 continue
-            p = panels.detect(rgb, loop.anchors) if rgb.shape[1::-1] == panels.SIZE else None
-            if p is not None and p == panels.Panels():
-                continue                                # nothing open: nothing to read
+            try:
+                p = panels.detect(rgb, loop.anchors)
+            except ValueError:
+                p = panels.Panels()
+            if p == panels.Panels():
+                prev = None                             # nothing open: nothing to read
+                continue
+            # Stillness is judged over the open panels only: the game world beside them moves.
+            small = (p, _small(rgb, p))
+            still = _same(prev, small)
+            prev = small
+            if not still or _same(done, small):
+                continue
             done = small
             loop.frame(rgb)
             print(loop.message or loop.last, flush=True)
