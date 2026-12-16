@@ -178,3 +178,10 @@ account under tab `shared 1` to `shared 5`.
 Asked how to cut capture's cost to the game's frame rate, the user chose whichever way affects
 the game least. Capture grabs frames through DXGI desktop duplication (dxcam), about 2.5 ms a
 grab, in place of a GDI grab (mss) at about 22 ms that also stalls the game's drawing.
+
+## The word decides between I and 1 (2026-12-15, User)
+
+The tooltip font draws the letter I and the digit 1 almost alike, and a glyph match can tip
+either way (Immortal King's Detail read as "1mmortal"). A 1 in a word whose other characters
+include letters and no digits reads as I; an I in a word whose other characters include digits
+and no letters reads as 1. The Immortal King's Detail tooltip is sample shot-45.

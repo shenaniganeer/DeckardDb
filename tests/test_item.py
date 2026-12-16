@@ -42,6 +42,7 @@ IDENTITY = {
     "shot-36": ("Rhyme", "bsh", "runeword", False, 2),
     "shot-43": ("Small Charm of Vita", "cm1", "magic", False, 0),
     "shot-44": ("Sharp Grand Charm", "cm3", "magic", False, 0),
+    "shot-45": ("Immortal King's Detail", "zhb", "set", False, 0),
 }
 # The magic find of the gem in Arreat's Face's socket is no property of the unique.
 REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"]}

@@ -27,6 +27,20 @@ def test_reads_every_sample_tooltip(samples):
     assert not wrong, "\n".join(wrong)
 
 
+def test_the_word_decides_between_i_and_1():
+    def glyphs(text):
+        out, x = [], 0
+        for ch in text:
+            if ch != " ":
+                out.append((ch, x, x + 10, "white"))
+            x += 10 + (parser.SPACE if ch == " " else 0)
+        return out
+    read = lambda text: "".join(s[0] for s in parser._spans(parser._context(glyphs(text))))
+    assert read("1mmortal King's") == "Immortal King's"
+    assert read("Strength: 1I0") == "Strength: 110"
+    assert read("+1 to Skills") == "+1 to Skills"
+
+
 def test_glyphs_are_current(samples):
     """The committed glyph file is what the sample library teaches; rebuild with
     `uv run deckard-glyphs <samples>`."""
