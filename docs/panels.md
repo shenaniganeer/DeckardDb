@@ -1,13 +1,13 @@
 # Naming the open panels
 
 `src/deckard/panels.py` names the panels open in a 2560x1440 frame: the stash with its tab and,
-on the shared tab, its page; the character sheet; the inventory.
+on the shared tab, its page; the character sheet; the Horadric Cube; the inventory.
 
 ## Anchors
 
 D2R draws a panel's frame, title and tab buttons pixel for pixel the same each time: on the
 samples a matching region measures a mean difference of exactly 0. A panel variant (each stash
-tab, the character sheet, the inventory) is known by its anchors, the 16 px patches inside its
+tab, the character sheet, the cube, the inventory) is known by its anchors, the 16 px patches inside its
 side of the screen that are
 
 - identical in every reference screenshot showing it,
@@ -34,9 +34,17 @@ a tooltip covers, or a page with no sample, gives no page.
 
 The anchors live in `src/deckard/data/panels.npz`, cut by
 
-    uv run deckard-panels build samples/references --none samples/screens/shot-42.png \
+    uv run deckard-panels build samples/references --ref samples/panels/cube.png \
+        --none samples/screens/shot-42.png \
         --page 1=samples/screens/shot-07.png --page 2=samples/references/stash-shared.png \
-        --page 3=samples/screens/shot-06.png
+        --page 3=samples/screens/shot-06.png --page 4=samples/panels/shared-4.png \
+        --page 5=samples/panels/shared-5.png
+
+Every reference shows its variant and counts as a frame without every other one, so a further
+screenshot of a panel already referenced goes elsewhere, as the page samples do, or it removes
+that panel's anchors. The cube's reference stays out of `samples/references` because the
+frameless tooltip pass (`docs/tooltip.md`) reads that folder and picks the cube for some shared
+stash frames.
 
 `tests/test_panels.py` checks that this reproduces the committed file. `deckard-panels show
 <png>...` prints what is open in screenshots.
