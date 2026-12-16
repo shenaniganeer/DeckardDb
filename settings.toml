@@ -10,6 +10,6 @@ window-title = "Diablo II: Resurrected"
 capture = "scroll_lock"
 
 [chat]
-# The Gemini model the chat page asks. This alias follows each new Flash release, the model the
-# Gemini app uses by default.
-model = "gemini-flash-latest"
+# The Gemini model the chat page asks. "newest" picks the newest Gemini Flash model your key
+# offers, each time a question is asked; a model name such as "gemini-3.8-flash" fixes one.
+model = "newest"

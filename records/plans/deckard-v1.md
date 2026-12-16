@@ -72,8 +72,9 @@ Status: open
 - Built: `src/deckard/panels.py` names the stash with its tab and shared page, the character
   sheet, the Horadric Cube and the inventory; `tests/test_panels.py` passes on every sample
   screen; method in `docs/panels.md`.
-- Ahead: the loop itself (hovered cell, tab completeness, store writes), with the shared page
-  carried as ruled in `records/decisions.md`.
+- Ahead: the loop itself (hovered cell, tab completeness, store writes, the active character
+  from `deckard.sheet`, the realm the user sets), with the shared page carried as ruled in
+  `records/decisions.md`.
 - Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
   one grab.
 - Check: panel detection names the right panel on every fixture screenshot and none on a combat
@@ -90,18 +91,22 @@ Status: done
 - Check: a test reads a tab, removes one item, rereads it, and the item is gone from the state file.
 
 ### 7. Character sheet and realm
-Status: blocked by step 1
+Status: done
 
+- Built: `src/deckard/sheet.py` reads name, level and class with Windows' built-in OCR;
+  `tests/test_sheet.py` passes on every character-sheet sample. Setting the active character from
+  it, and the realm the user sets, belong to the capture loop of step 5.
 - Intent: the character sheet sets the active character; the user sets the realm in the app.
 - Check: the character-sheet fixture parses to its name, class and level.
 
 ### 8. Gemini chat page in the portal
-Status: blocked by the user's Gemini API key in the main checkout's `.env` (`GEMINI_API_KEY=...`)
+Status: done
 
 - Built: the Chat page (`tools/portal/topics.py`, `tools/portal/chat.html`) and its route
   (`tools/portal/serve.py`) run `deckard-ask` (`src/deckard/chat.py`) with the key from `.env`;
-  the model is in `settings.toml`, the system prompt in `src/deckard/data/chat_prompt.md`.
-  Checked through to Gemini refusing a dummy key.
+  the model setting is in `settings.toml`, the system prompt in
+  `src/deckard/data/chat_prompt.md`. Checked with the user's key: Gemini 3.8 Flash answered a
+  question about a state file of 17 sample items correctly.
 
 - Intent: topic module and entry script per `turbine run help extend-portal`; a POST route sends
   the question with the state file to Gemini.
