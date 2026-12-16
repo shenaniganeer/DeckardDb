@@ -80,3 +80,25 @@ Two rules remove art read as text:
 transcribed. `uv run deckard-glyphs <samples> --holdout` reads each screenshot with glyphs learned
 from the others and lists the lines it misreads. Its misses are characters that appear in only
 one or two screenshots, which is why a new sample showing a rare character is worth adding.
+
+# Matching lines to game strings
+
+`src/deckard/lines.py` finds the game string behind a line's text in the vendored d2data string
+table (`src/deckard/tables.py`, `allstrings-eng`; the smaller `localestrings-eng` lacks the item
+property strings). The text is compared case-insensitively with spaces collapsed, because the
+game's own capitalization of a string and the tooltip's small capitals differ.
+
+- **Format strings.** A string with placeholders becomes a pattern: `%d`, `%i` and `%+d` match a
+  number, `%s` and the positional `%0`-`%9` match text (a skill, a weapon speed, a monster), and
+  `%%` matches `%`. A pattern needs two literal letters, so a bare `%s` matches nothing.
+- **Plain strings.** A string without placeholders matches the whole line, or the line with one
+  number, signed and with an optional `%`, before or after it ("+20 to Strength", "Cold Absorb
+  +20%"). Most item stat strings are plain; the game adds the number.
+- **Affixes.** A rune or gem slot prefix ("Helms:"), a class-only suffix ("(Barbarian Only)") and
+  "(Based on Character Level)" are cut off first and reported beside the match.
+- **Order.** Whole-line strings come first, then patterns with more literal letters; at a tie,
+  the pattern with fewer text placeholders, so "+4 to Critical Strike" is a single skill and not a
+  class skill.
+
+Item names are composed (magic prefix and suffix, rare name pairs, "Superior", a runeword's
+runes), and no single string matches them.

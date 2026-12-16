@@ -15,7 +15,7 @@ from pathlib import Path
 
 DATA = Path(__file__).parent / "data" / "d2data"
 TABLES = ["itemstatcost", "properties", "uniqueitems", "setitems", "sets", "runes",
-          "localestrings-eng", "armor", "weapons", "misc", "itemtypes", "skills", "skilldesc",
+          "allstrings-eng", "armor", "weapons", "misc", "itemtypes", "skills", "skilldesc",
           "magicprefix", "magicsuffix", "rareprefix", "raresuffix"]
 
 
@@ -27,8 +27,9 @@ def table(name: str) -> dict:
 
 @cache
 def strings() -> dict[str, str]:
-    """English game strings by key."""
-    return table("localestrings-eng")
+    """English game strings by key; allstrings holds the UI and item-mod strings that
+    localestrings lacks."""
+    return table("allstrings-eng")
 
 
 def main(argv=None) -> int:
