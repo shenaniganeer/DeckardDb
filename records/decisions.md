@@ -202,7 +202,11 @@ user warned that not all tooltips are centred on their item.
 A whole-screen search for a frameless tooltip took ~1.4 s a frame, the largest share of a read
 once glyph matching was fast. A tooltip's top lies at its hovered item's bottom, or its bottom at
 the item's top, and it spans the item's centre column (Grief and Oath, equipped: top row 553, their
-slots end at row 556). So the search covers only the rows on one side of each hovered grid item
-or equipment slot. A tooltip with no hovered item is not found; in such a frame the loop observes
-no grid cells, since a tooltip it did not find would make the cells under it read empty. The
-Gems, Materials and Runes tabs show no hover tint, so their frames keep the whole-screen search.
+slots end at row 556). A tooltip too tall to fit either way is drawn up from the screen's bottom
+edge over its item (the belt, gloves, Aldur's Advance, Insight and Immortal King's Detail
+samples); the user added this placement on 2026-12-16. So the search covers only the rows on one
+side of each hovered grid item or equipment slot, or, for that third placement, the rows up from
+the screen's bottom edge. A tooltip with no hovered item is not found. In any frame where no
+tooltip is found, with or without a hovered item, the loop observes no grid cells, since a tooltip
+it did not find would make the cells under it read empty (user, 2026-12-16). The Gems, Materials
+and Runes tabs show no hover tint, so their frames keep the whole-screen search.
