@@ -61,8 +61,11 @@ Status: open
   the click hints (about 120 ms per frame), then finds frameless tooltips by their darkening
   (about 1 s per frame). Every tooltip in `samples/expected/tooltips.json`, framed and frameless,
   is found, with no false box; method in `docs/tooltip.md`.
+- Built: `src/deckard/parser.py` reads a tooltip into coloured lines and hints by matching glyphs
+  learned from the checked transcripts (about 60 ms per line); method in `docs/tooltip.md`.
 - Open: bring the frameless pass toward 0.5 s per frame.
-- Intent: OCR lines and colour to an item record; unmatched lines go to the review list.
+- Intent: match the coloured lines to d2data stat wording and ranges and build the item record;
+  unmatched lines go to the review list.
 - Check: the locator's box holds every tooltip line on all tooltip screenshots; `uv run pytest
   tests/test_parser.py` passes on every sample tooltip.
 
