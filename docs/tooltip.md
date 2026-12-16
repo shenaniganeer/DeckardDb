@@ -66,6 +66,14 @@ frame's edges. A box is kept only when it sits as the window's place says, since
 tooltip placed otherwise. A find takes ~0.1-0.2 s, a pushed tooltip up to ~0.8 s, where the
 whole frame took ~1.4 s.
 
+When neither search finds a box and one side lies against the screen's edge, the far side may lie
+over art the reference cannot compare, such as equipped items (sample shot-50). `_centred` takes
+the top and bottom edges along the 100 px beside the near side, reads the body lines' glyphs in
+the rows between, and places the far side as far out from the widest line's ink as the near side
+is: the game centres the text, within -2 to 5 px on every sample (ruling in
+`records/decisions.md`, "A tooltip pushed against the screen edge has its far side placed by
+centring its text"). This costs a glyph read per candidate box, ~1-2 s.
+
 # Reading a tooltip
 
 `src/deckard/parser.py` reads a tooltip's box into coloured lines by matching the game font's

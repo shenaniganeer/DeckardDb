@@ -194,6 +194,16 @@ either way (Immortal King's Detail read as "1mmortal"). A 1 in a word whose othe
 include letters and no digits reads as I; an I in a word whose other characters include digits
 and no letters reads as 1. The Immortal King's Detail tooltip is sample shot-45.
 
+## A tooltip pushed against the screen edge has its far side placed by centring its text (2026-12-16, User)
+
+A tooltip above a Grand Charm in the inventory's top row (Kelthana, sample shot-50) is pushed
+against the screen's right edge, and its left side lies over equipped item art, which the empty
+inventory reference cannot compare. The game centres a tooltip's body text: on every sample
+tooltip, the space between its matched glyphs and its left side differs from that on its right
+side by -2 to 5 px. So when no box is found at a hovered item and one side lies against the
+screen's edge, the far side is placed as far out from the widest line's ink as the near side is;
+the box must still darken its interior and show its top and bottom edges, and sit at the item.
+
 ## A tooltip side that cannot be seen is mirrored about the hovered item (2026-12-15, User)
 
 A frameless tooltip's side over empty, near-black cells shows no darkening, so the box cannot be

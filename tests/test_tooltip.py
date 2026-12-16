@@ -7,14 +7,19 @@ from PIL import Image
 from deckard import tooltip
 
 
+# Tooltips found only around their hovered item (tooltip.near), by the item: the frame alone
+# shows one side.
+AROUND = {"shot-50": (2151, 739, 2210, 929)}
+
+
 def test_finds_every_tooltip(samples, shot):
     """Expected boxes were checked by eye, framed and frameless; a screen listed with no box has no
     tooltip."""
     expected = json.loads((samples / "expected" / "tooltips.json").read_text(encoding="utf-8"))
     refs = tooltip.load_references(samples / "references")
     rgb = np.asarray(Image.open(samples / "screens" / f"{shot}.png").convert("RGB"))
-    got = sorted([t.left, t.top, t.right, t.bottom, t.body_bottom]
-                 for t in tooltip.find(rgb, refs))
+    tips = tooltip.near(rgb, refs, [AROUND[shot]]) if shot in AROUND else tooltip.find(rgb, refs)
+    got = sorted([t.left, t.top, t.right, t.bottom, t.body_bottom] for t in tips)
     assert got == sorted(expected[shot]), "box differs from samples/expected/tooltips.json"
 
 
