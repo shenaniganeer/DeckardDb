@@ -168,27 +168,36 @@ function show(s) {
   }
 }
 
+// Each request is held by the portal until the status changes, so the page redraws on a change.
+let drawn = null;           // the version and status text last drawn
+function draw(s) {
+  const text = JSON.stringify({...s, version: undefined, updated: undefined});
+  if (!drawn || text !== drawn.text) show(s);
+  drawn = {version: s.version, text};
+}
+
 async function poll() {
-  if (!document.hidden) {
-    try { show(await post({})); }
-    catch (err) { $("message").textContent = "The portal did not answer: " + err; }
+  try { draw(await post(drawn ? {wait: drawn.version} : {})); }
+  catch (err) {
+    $("message").textContent = "The portal did not answer: " + err;
+    await new Promise(done => setTimeout(done, 2000));
   }
-  setTimeout(poll, 2000);
+  poll();
 }
 
 $("run").addEventListener("click", async () => {
   $("run").disabled = true;
-  try { show(await post({action: $("run").textContent === "Stop" ? "stop" : "start"})); }
+  try { draw(await post({action: $("run").textContent === "Stop" ? "stop" : "start"})); }
   finally { $("run").disabled = false; }
 });
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
-  show(await post({account: $("account").value}));
+  draw(await post({account: $("account").value}));
   $("account").blur();
 });
 $("realm").addEventListener("change", async () => {
-  show(await post({realm: $("realm").value}));
+  draw(await post({realm: $("realm").value}));
   $("realm").blur();
 });
 poll();
