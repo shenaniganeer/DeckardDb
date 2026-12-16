@@ -54,6 +54,19 @@ def test_art_beside_a_line_is_dropped():
     assert read(("Damage", 300, "white"), ("i", 900, "grey")) == "Damage"
 
 
+def test_art_inside_a_word_keeps_the_text_it_covers():
+    # Sigon's Gage (live frame): white gauntlet art reads as "i'" between n and s; the
+    # apostrophe holds some green ink, the art's i none.
+    names = ["green", "white"]
+    cls = np.full((4, 40), -1)
+    spans = [("n", 0, 8, 0), ("i", 10, 12, 1), ("'", 12, 15, 1), ("s", 18, 26, 0)]
+    for _, x0, x1, c in spans:
+        cls[:, x0:x1] = c
+    cls[0, 13] = 0
+    got = parser._unart([(ch, x0, x1, names[c]) for ch, x0, x1, c in spans], cls, names)
+    assert [(g[0], g[3]) for g in got] == [("n", "green"), ("'", "green"), ("s", "green")]
+
+
 def test_glyphs_are_current(samples):
     """The committed glyph file is what the sample library teaches; rebuild with
     `uv run deckard-glyphs <samples>`."""
