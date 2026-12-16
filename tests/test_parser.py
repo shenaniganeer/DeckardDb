@@ -41,6 +41,19 @@ def test_the_word_decides_between_i_and_1():
     assert read("+1 to Skills") == "+1 to Skills"
 
 
+def test_art_beside_a_line_is_dropped():
+    # Glyph runs as (text, x of its first glyph, colour), each glyph 10 px wide, 2 px apart.
+    def glyphs(*runs):
+        return [(ch, x + 12 * i, x + 12 * i + 10, colour)
+                for text, x, colour in runs for i, ch in enumerate(text)]
+    read = lambda *runs: "".join(g[0] for g in parser._trim(parser._ungrey(glyphs(*runs))))
+    # A socketed item's grey base name over art that reads as a few white specks.
+    assert read(("-i,", 80, "white"), ("PhaseBlade", 380, "grey")) == "PhaseBlade"
+    # Art far to the side of a name; and grey art on a white line.
+    assert read((":,", 80, "gold"), ("Grief", 440, "gold")) == "Grief"
+    assert read(("Damage", 300, "white"), ("i", 900, "grey")) == "Damage"
+
+
 def test_glyphs_are_current(samples):
     """The committed glyph file is what the sample library teaches; rebuild with
     `uv run deckard-glyphs <samples>`."""
