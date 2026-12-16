@@ -44,10 +44,16 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int, int]]:
     return out
 
 
-def find(rgb: np.ndarray, references: dict[str, np.ndarray] | None = None) -> list[Tooltip]:
+def find(rgb: np.ndarray, references: dict[str, np.ndarray] | None = None,
+         beside: tuple[int, int, int, int] | None = None) -> list[Tooltip]:
     """Tooltips in an H x W x 3 uint8 frame: framed ones, then, given `references` from
     `load_references`, frameless ones that overlap no framed one. A frameless tooltip's box is its
-    outermost darkened pixel on each side, and its `body_bottom` is its bottom."""
+    outermost darkened pixel on each side, and its `body_bottom` is its bottom.
+
+    Given `beside`, the pixel box of a hovered grid item, and no tooltip found, a frameless
+    tooltip directly above or below that item with one side unseen is found by mirroring its
+    other side about the item's centre (records/decisions.md, "A tooltip side that cannot be seen
+    is mirrored about the hovered item"); the caller checks the item read is centred under it."""
     framed = _framed(rgb)
     if references is None:
         return framed
@@ -55,6 +61,8 @@ def find(rgb: np.ndarray, references: dict[str, np.ndarray] | None = None) -> li
     for l, t, r, b in _frameless(rgb, references):
         if not any(l <= f.right and f.left <= r and t <= f.bottom and f.top <= b for f in framed):
             out.append(Tooltip(l, t, r, b, b))
+    if not out and beside is not None:
+        out = [Tooltip(l, t, r, b, b) for l, t, r, b in _frameless(rgb, references, beside)]
     return out
 
 
@@ -113,6 +121,8 @@ MIN_CMP, INSIDE_DARK = 200, 0.85   # interior: comparable pixels, and the darken
 STRIP_MIN, STRIP_FRAC = 40, 0.65   # a strip: comparable pixels to decide, and the share it needs
 NEAR = 3                       # px; boxes this close are one tooltip, the largest kept
 SNAP, SNAP_MIN = 4, 20         # px a side may move to the reference's edge; comparable px a line needs
+GAP = (1, 6)                   # px between a tooltip and the grid item it sits directly above or below
+CLEAR = 8                      # px a mirrored tooltip's sides keep from the frame's left and right edge
 
 
 def _brightness(rgb: np.ndarray) -> np.ndarray:
@@ -148,11 +158,14 @@ class _Edges:
     n: int              # view columns
     flip: bool          # view columns run opposite to frame coordinates
 
+    def counts(self, line, a, b):
+        """Edge matches and contras on `line` from `a` to `b` (frame coordinates)."""
+        x = self.n - 1 - line if self.flip else line
+        return self.cm[b + 1, x] - self.cm[a, x], self.cc[b + 1, x] - self.cc[a, x]
+
     def ok(self, line, a, b):
         """Whether the side on `line` from `a` to `b` (frame coordinates) is a darkening edge."""
-        x = self.n - 1 - line if self.flip else line
-        m = self.cm[b + 1, x] - self.cm[a, x]
-        c = self.cc[b + 1, x] - self.cc[a, x]
+        m, c = self.counts(line, a, b)
         return (m >= MIN_MATCH) & (m >= PURITY * (m + c))
 
 
@@ -183,7 +196,9 @@ def _edges(view: np.ndarray, flip: bool) -> _Edges:
                   np.array([runs[k][-1][1] for k in lines], np.int64), cm, cc, view.shape[1], flip)
 
 
-def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray]) -> list[tuple[int, int, int, int]]:
+def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
+               beside: tuple[int, int, int, int] | None = None) -> list[tuple[int, int, int, int]]:
+    """Frameless tooltip boxes; given `beside`, only boxes with one side mirrored (see `find`)."""
     L = _brightness(rgb)
     shape = next(iter(references.values())).shape
     if L.shape != shape:
@@ -220,15 +235,18 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray]) -> list[tuple
         return ((di + ui >= STRIP_MIN) & (do + uo >= STRIP_MIN)
                 & (di >= STRIP_FRAC * (di + ui)) & (uo >= STRIP_FRAC * (do + uo)))
 
-    def boxes_ok(l, t, r, b):
-        """For scalar `l` and arrays `t`, `r`, `b`: the interior is darkened art, and each side
-        passes `strips_ok`."""
+    def boxes_ok(l, t, r, b, sides=True):
+        """For scalar `l` and arrays `t`, `r`, `b`: the interior is darkened art, and the top,
+        bottom and (with `sides`) left and right pass `strips_ok`."""
         di, ui = _rect(sD, l, t, r, b), _rect(sU, l, t, r, b)
         return ((di + ui >= MIN_CMP) & (di >= INSIDE_DARK * (di + ui))
-                & strips_ok((l, t, l + BAND - 1, b), (l - BAND, t, l - 1, b))
-                & strips_ok((r - BAND + 1, t, r, b), (r + 1, t, r + BAND, b))
+                & (not sides or (strips_ok((l, t, l + BAND - 1, b), (l - BAND, t, l - 1, b))
+                                 & strips_ok((r - BAND + 1, t, r, b), (r + 1, t, r + BAND, b))))
                 & strips_ok((l, t, r, t + BAND - 1), (l, t - BAND, r, t - 1))
                 & strips_ok((l, b - BAND + 1, r, b), (l, b + 1, r, b + BAND)))
+
+    if beside is not None:
+        return _mirrored(L.shape[1], beside, left, right, top, bottom, bottom_by_reference, boxes_ok)
 
     found = []
     # Per left line, every right line at once: [right line, top or bottom line] masks.
@@ -261,6 +279,33 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray]) -> list[tuple
         if not any(max(abs(x - y) for x, y in zip(box, k)) <= NEAR for k in keep):
             keep.append(box)
     return [_snap(D, U, box) for box in keep]
+
+
+def _mirrored(W, beside, left, right, top, bottom, bottom_by_reference, boxes_ok):
+    """The box directly above or below the item `beside` whose one seen side, mirrored about the
+    item's centre, gives the other: the top, bottom and seen side are darkening edges, and the
+    interior, top and bottom pass `boxes_ok`. The side strips are not checked: the mirrored side
+    has nothing to see, and the seen side often lies over the game world, where the reference
+    panel's scene differs; the darkening across the seen side's edge proves it."""
+    x0, y0, x1, y1 = beside
+    found = {}                  # box -> edge matches along its seen side
+    for seen, mirror in ((left, lambda v: (v, x0 + x1 - v)), (right, lambda v: (x0 + x1 - v, v))):
+        for v in seen.lines:
+            l, r = mirror(int(v))
+            if r - l < MIN_SIDE or l < CLEAR or r > W - 1 - CLEAR:
+                continue
+            tops = [int(t) for t in top.lines if top.ok(t, l, r)]
+            bottoms = [int(b) for b in bottom.lines
+                       if bottom.ok(b, l, r) or bottom_by_reference(b, l, r)]
+            for t in tops:
+                for b in bottoms:
+                    adjacent = (GAP[0] <= y0 - b <= GAP[1]) or (GAP[0] <= t - y1 <= GAP[1])
+                    if (b - t >= MIN_H and adjacent and seen.ok(int(v), t, b)
+                            and boxes_ok(l, np.array([t]), np.array([r]), np.array([b]),
+                                         sides=False)[0]):
+                        found[(l, t, r, b)] = int(seen.counts(int(v), t, b)[0])
+    # One tooltip shows at a time; the box whose seen side darkens most is it.
+    return [max(found, key=found.get)] if found else []
 
 
 def _snap(D: np.ndarray, U: np.ndarray, box: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
