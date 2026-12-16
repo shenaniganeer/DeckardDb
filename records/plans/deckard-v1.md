@@ -70,8 +70,10 @@ Status: done
 Status: open
 
 - Built: `src/deckard/panels.py` names the stash with its tab and shared page, the character
-  sheet and the inventory; `tests/test_panels.py` passes on every sample screen; method in
-  `docs/panels.md`. The shared stash's pages 4 and 5 and the Horadric Cube have no sample yet.
+  sheet, the Horadric Cube and the inventory; `tests/test_panels.py` passes on every sample
+  screen; method in `docs/panels.md`.
+- Ahead: the loop itself (hovered cell, tab completeness, store writes), with the shared page
+  carried as ruled in `records/decisions.md`.
 - Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
   one grab.
 - Check: panel detection names the right panel on every fixture screenshot and none on a combat

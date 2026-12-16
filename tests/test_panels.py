@@ -52,12 +52,27 @@ def test_names_every_reference(samples):
                                            "inventory": {"right": "inventory"}}[name]), name
 
 
+def test_reads_every_shared_page(samples):
+    anchors = panels.load()
+    for n in (4, 5):
+        got = panels.detect(_rgb(samples / "panels" / f"shared-{n}.png"), anchors)
+        assert got == panels.Panels("stash", "inventory", "shared", n)
+
+
+def test_names_the_cube(samples):
+    got = panels.detect(_rgb(samples / "panels" / "cube.png"), panels.load())
+    assert got == panels.Panels("cube", "inventory")
+
+
 def test_anchors_rebuild_from_the_samples(samples):
     """The committed anchors are what `deckard-panels build` cuts from the sample library."""
     refs = {p.stem: _rgb(p) for p in (samples / "references").glob("*.png")}
+    refs["cube"] = _rgb(samples / "panels" / "cube.png")
     refs["none-0"] = _rgb(samples / "screens" / "shot-42.png")
     pages = {1: _rgb(samples / "screens" / "shot-07.png"), 2: refs["stash-shared"],
-             3: _rgb(samples / "screens" / "shot-06.png")}
+             3: _rgb(samples / "screens" / "shot-06.png"),
+             4: _rgb(samples / "panels" / "shared-4.png"),
+             5: _rgb(samples / "panels" / "shared-5.png")}
     built, saved = panels.build(refs, pages), panels.load()
     assert list(built.variants) == list(saved.variants)
     for v in built.variants:

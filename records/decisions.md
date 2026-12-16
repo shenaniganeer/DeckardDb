@@ -115,3 +115,9 @@ grey, red, orange), so a line can mix colours ("Defense: " white, "331" blue). B
 as empty lines; the click hints below the divider are a separate list. Small-capital text is
 written lower case. Panel text showing through the tooltip is not a tooltip line. The expected
 transcripts in `samples/expected/transcripts.json` use this form.
+
+## A covered shared stash page label means the last page read (2026-12-15, User)
+
+While a tooltip covers the "Page n / 5" label, the capture loop files the item under the last page
+it read while the stash stayed open on the shared tab. Changing page means clicking the page
+arrows, which leaves the label uncovered, so a page change is always seen.

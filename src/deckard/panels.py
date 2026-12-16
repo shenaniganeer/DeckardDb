@@ -33,13 +33,14 @@ STASH_TABS = ("personal", "shared", "gems", "materials", "runes")
 VARIANTS = {
     **{f"stash-{t}": ([f"stash-{t}"], LEFT) for t in STASH_TABS},
     "character": (["character", "character-advanced"], LEFT),
-    "inventory": ([f"stash-{t}" for t in STASH_TABS] + ["inventory"], RIGHT),
+    "cube": (["cube"], LEFT),
+    "inventory": ([f"stash-{t}" for t in STASH_TABS] + ["inventory", "cube"], RIGHT),
 }
 
 
 @dataclass(frozen=True)
 class Panels:
-    """What is open: `left` is "stash" or "character", `right` is "inventory"; `tab` names the
+    """What is open: `left` is "stash", "character" or "cube", `right` is "inventory"; `tab` names the
     stash tab; `page` is the shared stash's page, None where its label is covered or unknown."""
 
     left: str | None = None
@@ -146,6 +147,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="cut the anchors from reference screenshots")
     b.add_argument("references", type=Path, help="folder of <variant>.png reference screenshots")
+    b.add_argument("--ref", type=Path, action="append", default=[],
+                   help="a further <variant>.png reference outside that folder; repeatable")
     b.add_argument("--none", type=Path, action="append", required=True,
                    help="a screenshot with no panel open; repeatable")
     b.add_argument("--page", action="append", default=[], metavar="N=PNG",
@@ -154,7 +157,7 @@ def main(argv=None) -> int:
     s.add_argument("images", type=Path, nargs="+")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        refs = {p.stem: _rgb(p) for p in sorted(a.references.glob("*.png"))}
+        refs = {p.stem: _rgb(p) for p in sorted(a.references.glob("*.png")) + a.ref}
         refs |= {f"none-{i}": _rgb(p) for i, p in enumerate(a.none)}
         pages = {int(n): _rgb(Path(f)) for n, f in (s.split("=", 1) for s in a.page)}
         anchors = build(refs, pages)
