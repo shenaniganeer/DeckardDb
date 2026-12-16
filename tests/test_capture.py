@@ -139,6 +139,25 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     store.close()
 
 
+def test_a_read_item_is_dropped_only_when_every_cell_reads_empty(tmp_path):
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    loop = capture.Loop(Store(tmp_path / "deckard.db", tmp_path / "state.md"), {},
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    key = ("Acct", "Online SC", "", "stash", "shared 1")
+    tab = loop.tabs[key] = capture.Tab()
+    heart = {"name": "Griswold's Heart", "base": "Ornate Plate", "code": "xar",
+             "rarity": "set", "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+    covers = {(c, r) for c in (0, 1) for r in (3, 4, 5)}
+    tab.observe({k: "o" for k in covers})
+    tab.read(covers, heart)
+    tab.observe({(1, 4): "e"})                                    # dark art in one cell
+    assert set(tab.items) == {"0,3"}
+    assert all(g[0:2] == "rr" for g in loop.status()["tabs"][0]["grid"][3:6])
+    tab.observe({k: "e" for k in covers})                         # moved
+    assert not tab.items
+
+
 def test_a_part_read_tab_survives_a_restart(tmp_path):
     def start():
         return capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")

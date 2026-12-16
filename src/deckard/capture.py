@@ -188,9 +188,10 @@ class Tab:
     def observe(self, seen: dict[tuple[int, int], str]):
         for k, v in seen.items():
             self.cells[k] = "o" if v == "h" else v
-        # An item read earlier whose cells now show empty was moved or taken out.
+        # An item read earlier whose every cell now shows empty was moved or taken out; dark art
+        # can make one of its cells read empty (records/decisions.md).
         self.items = {k: v for k, v in self.items.items()
-                      if not any(self.cells.get(c) == "e" for c in v[1])}
+                      if not all(self.cells.get(c) == "e" for c in v[1])}
 
     def read(self, covers: set[tuple[int, int]], record: dict) -> str:
         """Files the item read over `covers` under its top-left cell, which it returns."""
@@ -477,7 +478,9 @@ class Loop:
             if isinstance(tab, Tab):
                 grid = self.grids[container]
                 unread = set(tab.unread(grid))
-                row["grid"] = ["".join("e" if tab.cells.get((c, r)) == "e" else
+                done = set().union(*(v[1] for v in tab.items.values()))
+                row["grid"] = ["".join("r" if (c, r) in done else
+                                       "e" if tab.cells.get((c, r)) == "e" else
                                        "u" if (c, r) in unread else "r"
                                        for c in range(grid.columns)) for r in range(grid.rows)]
             else:
