@@ -109,6 +109,12 @@ character; items read after it belong to that character. Shared stash tabs belon
 Online, offline, ladder, non-ladder, hardcore and softcore keep separate stashes the screen does not
 always name. The app shows the current realm.
 
+## The realm is picked from a list, and every item is recorded under a declared account (2026-12-16, User)
+
+The Capture page offers the realms in `src/deckard/data/realms.toml`: online or offline, softcore
+or hardcore, and for online, ladder or non-ladder. The user also declares the account, so one
+installation can hold more than one player's items; the account leads the store's key.
+
 ## Tooltips with no frame are found by their darkening, checked against empty-panel screenshots (2026-12-15, User)
 
 The game draws a tooltip's frame inconsistently, and no setting controls it, so a frameless method

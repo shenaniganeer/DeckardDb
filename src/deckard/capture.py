@@ -7,7 +7,7 @@ method: docs/capture.md).
     uv run deckard-capture
 
 The Capture page in the portal shows `deckard_status.json`, which this loop writes, and sets the
-realm in `deckard_realm.txt`, which it reads.
+account in `deckard_account.txt` and the realm in `deckard_realm.txt`, which it reads.
 """
 
 import json
@@ -27,6 +27,7 @@ from deckard.store import Place, Store
 GRIDS = Path(__file__).parent / "data" / "grids.toml"
 STATUS = ROOT / "deckard_status.json"
 REALM = ROOT / "deckard_realm.txt"
+ACCOUNT = ROOT / "deckard_account.txt"
 REFERENCES = ROOT / "samples" / "references"
 TICK_S = 0.25
 STILL = 1.0          # mean abs difference between two grabs, per channel, below which the image is still
@@ -141,9 +142,9 @@ class Loop:
     with screenshots."""
 
     def __init__(self, store: Store, references: dict, realm: Path = REALM,
-                 status: Path = STATUS):
+                 status: Path = STATUS, account: Path = ACCOUNT):
         self.store, self.references = store, references
-        self.realm_path, self.status_path = realm, status
+        self.realm_path, self.status_path, self.account_path = realm, status, account
         self.anchors = panels.load()
         self.glyphs = parser.load_glyphs()
         self.digits = counts.load()
@@ -159,10 +160,10 @@ class Loop:
         self.last = ""
 
     def realm(self) -> str | None:
-        try:
-            return self.realm_path.read_text(encoding="utf-8").strip() or None
-        except FileNotFoundError:
-            return None
+        return _setting(self.realm_path)
+
+    def account(self) -> str | None:
+        return _setting(self.account_path)
 
     def frame(self, rgb: np.ndarray):
         """Reads one still frame and writes the status file."""
@@ -183,9 +184,10 @@ class Loop:
             self.page = None
         elif p.page is not None:
             self.page = p.page
-        realm = self.realm()
-        if realm is None:
-            return "Set the realm on the Capture page."
+        account, realm = self.account(), self.realm()
+        if account is None or realm is None:
+            return "Set the account and realm on the Capture page."
+        where = (account, realm)
         tips = tooltip.find(rgb, self.references)
         covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
         views = []                                  # (tab key, grid) shown in this frame
@@ -193,18 +195,18 @@ class Loop:
             if self.unnamed.get(p.tab):
                 return (f"The {p.tab} tab is not read until its slots are named: "
                         + ", ".join(self.unnamed[p.tab]) + " (src/deckard/data/slots.toml).")
-            self._fixed(rgb, realm, p.tab, covered)
+            self._fixed(rgb, where, p.tab, covered)
         elif p.left == "stash":
             if p.tab == "shared" and self.page is None:
                 return "Turn a shared stash page so its label shows."
             owner = "" if p.tab == "shared" else self.character
             tab = f"shared {self.page}" if p.tab == "shared" else p.tab
-            views.append(((realm, owner, "stash", tab), self.grids["stash"]))
+            views.append(((*where, owner, "stash", tab), self.grids["stash"]))
         elif p.left == "cube":
-            views.append(((realm, self.character, "cube", ""), self.grids["cube"]))
+            views.append(((*where, self.character, "cube", ""), self.grids["cube"]))
         if p.right == "inventory":
-            views.append(((realm, self.character, "inventory", ""), self.grids["inventory"]))
-        if any(k[1] is None for k, _ in views):
+            views.append(((*where, self.character, "inventory", ""), self.grids["inventory"]))
+        if any(k[2] is None for k, _ in views):
             return "Open the character sheet so capture knows the character."
         # A tooltip's text and darkening make the cells under it unreliable as empty or not; the
         # hover's green shows through, but so does a set item's green text, so a hover seen clear
@@ -232,11 +234,11 @@ class Loop:
             slot = covers if tab is None else None
             record = item.build(parser.read(rgb, tips[0], self.glyphs)["lines"])
             if slot:
-                self.store.put(Place(realm, self.character, "equipped", "", slot), record)
+                self.store.put(Place(*where, self.character, "equipped", "", slot), record)
                 self.last = f"{record['name']}, {slot}"
             else:
                 cell = tab.read(covers, record)
-                self.last = f"{record['name']}, {' '.join(filter(None, key[2:]))} {cell}"
+                self.last = f"{record['name']}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)
         return None
@@ -251,8 +253,8 @@ class Loop:
             self.store.replace_tab(*key, now)
             tab.stored = now
 
-    def _fixed(self, rgb, realm, name, covered):
-        key = (realm, "", "stash", name)
+    def _fixed(self, rgb, where, name, covered):
+        key = (*where, "", "stash", name)
         tab = self.tabs.setdefault(key, Fixed())
         tab.seen.update(counts.read(rgb, name, self.digits, covered, self.slots))
         if len(tab.seen) < len(self.slots[name]):
@@ -265,9 +267,9 @@ class Loop:
     def status(self) -> dict:
         tabs = []
         for key, tab in sorted(self.tabs.items(), key=lambda kv: [str(x) for x in kv[0]]):
-            realm, owner, container, name = key
-            row = {"realm": realm, "character": owner, "container": container, "tab": name,
-                   "stored": tab.stored is not None}
+            account, realm, owner, container, name = key
+            row = {"account": account, "realm": realm, "character": owner, "container": container,
+                   "tab": name, "stored": tab.stored is not None}
             if isinstance(tab, Tab):
                 grid = self.grids[container]
                 unread = set(tab.unread(grid))
@@ -277,14 +279,23 @@ class Loop:
             else:
                 row["unseen"] = [n for n in self.slots[name] if n not in tab.seen]
             tabs.append(row)
-        return {"pid": self.pid, "armed": self.armed, "character": self.character, "realm": self.realm(),
-                "message": self.message, "last": self.last, "tabs": tabs,
+        return {"pid": self.pid, "armed": self.armed, "character": self.character,
+                "account": self.account(), "realm": self.realm(), "message": self.message,
+                "last": self.last, "tabs": tabs,
                 "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
 
     def write_status(self):
         tmp = self.status_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.status(), indent=1), encoding="utf-8")
         tmp.replace(self.status_path)
+
+
+def _setting(path: Path) -> str | None:
+    """One line the Capture page writes; None until it has."""
+    try:
+        return path.read_text(encoding="utf-8").strip() or None
+    except FileNotFoundError:
+        return None
 
 
 def _small(rgb: np.ndarray) -> np.ndarray:

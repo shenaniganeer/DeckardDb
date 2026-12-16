@@ -1,12 +1,13 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
 project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), and the
-capture route, which starts and stops the capture loop, sets the realm and answers the loop's
-status file."""
+capture route, which starts and stops the capture loop, sets the account and realm and answers
+the loop's status file."""
 
 import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from turbine import profile
@@ -47,6 +48,9 @@ def chat(handler, body):
 
 
 STATUS = ROOT / "deckard_status.json"
+ACCOUNT = ROOT / "deckard_account.txt"
+REALM = ROOT / "deckard_realm.txt"
+REALMS = tomllib.loads((ROOT / "src/deckard/data/realms.toml").read_text(encoding="utf-8"))["realms"]
 RUN = ROOT / "deckard_capture.json"    # the process the Start button began
 LOG = ROOT / "deckard_capture.log"
 
@@ -94,29 +98,46 @@ def _stop() -> str | None:
     return None
 
 
+def _read(path: Path) -> str | None:
+    return (path.read_text(encoding="utf-8").strip() or None) if path.exists() else None
+
+
+def _set(body) -> str | None:
+    """Writes the account and realm the body gives; the error when one is not allowed."""
+    if "account" in body:
+        account = str(body["account"]).strip()
+        if not account or "|" in account:
+            return "Name the account, without a | in it."
+        ACCOUNT.write_text(account + "\n", encoding="utf-8")
+    if "realm" in body:
+        if body["realm"] not in REALMS:
+            return "Pick a realm from the list."
+        REALM.write_text(body["realm"] + "\n", encoding="utf-8")
+    return None
+
+
 def capture(handler, body):
-    """Starts or stops the capture loop on `action`, sets the realm when `realm` is given, and
+    """Starts or stops the capture loop on `action`, sets the account and realm when given, and
     answers the capture loop's status file with whether this page's loop runs."""
     action = body.get("action")
     if action in ("start", "stop"):
         error = _start() if action == "start" else _stop()
         if error:
             return {"error": error}, f"capture: {action} refused"
-    if "realm" in body:
-        realm = str(body["realm"]).strip()
-        if not realm:
-            return {"error": "Name the realm."}, "capture: empty realm"
-        (ROOT / "deckard_realm.txt").write_text(realm + "\n", encoding="utf-8")
+    error = _set(body)
+    if error:
+        return {"error": error}, "capture: setting refused"
     try:
         reply = json.loads(STATUS.read_text(encoding="utf-8"))
     except FileNotFoundError:
         reply = {"armed": False, "tabs": []}
-    realm = ROOT / "deckard_realm.txt"
-    reply["realm"] = realm.read_text(encoding="utf-8").strip() if realm.exists() else None
+    reply["account"], reply["realm"], reply["realms"] = _read(ACCOUNT), _read(REALM), REALMS
     reply["running"] = "page" if _running() else "elsewhere" if _loop_pid() else None
     if action in ("start", "stop"):
         return reply, f"capture: {action}"
-    return reply, "capture: realm set" if "realm" in body else "capture: status"
+    if "account" in body or "realm" in body:
+        return reply, "capture: account and realm set"
+    return reply, "capture: status"
 
 
 server.bind_all(ROOT, PROF)

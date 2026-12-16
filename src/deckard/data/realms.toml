@@ -1,0 +1,11 @@
+# The realms the Capture page offers. Each has its own shared stash and Gems, Materials and Runes
+# tabs (records/decisions.md, "The shared stash and the Gems, Materials and Runes tabs belong to
+# the account within one realm"). Ladder is online only.
+realms = [
+    "Online softcore non-ladder",
+    "Online softcore ladder",
+    "Online hardcore non-ladder",
+    "Online hardcore ladder",
+    "Offline softcore",
+    "Offline hardcore",
+]

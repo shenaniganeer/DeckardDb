@@ -44,9 +44,10 @@ NO_PAGE = {"shot-04", "shot-05"}
 
 def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
     (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
     store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
     loop = capture.Loop(store, tooltip.load_references(samples / "references"),
-                        tmp_path / "realm.txt", tmp_path / "status.json")
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
     placed, unpaged = {}, set()
     for name in ["shot-38"] + sorted(p.stem for p in (samples / "screens").glob("shot-*.png")):
         loop.last = ""
@@ -63,8 +64,8 @@ def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
     assert unpaged == NO_PAGE
     state = (tmp_path / "state.md").read_text(encoding="utf-8")
     # Equipped items are filed as read; the gems tab is stored once every slot has been seen.
-    assert "Online SC|HROTHGAR|equipped||helm|Arreat's Face|Slayer Guard|unique|1os|" in state
-    assert "Online SC||stash|gems|Flawless Emerald|Flawless Emerald|Flawless Emerald|normal|||82" \
+    assert "Acct|Online SC|HROTHGAR|equipped||helm|Arreat's Face|Slayer Guard|unique|1os|" in state
+    assert "Acct|Online SC||stash|gems|Flawless Emerald|Flawless Emerald|Flawless Emerald|normal|||82" \
         in state
     assert "|stash|gems|Chipped Emerald|" not in state           # none held: no count printed
 
@@ -73,7 +74,7 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
     loop = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")
     grid = capture.Grid((0, 0), 10, 8, 3, 1)
-    key = ("Online SC", "", "stash", "shared 2")
+    key = ("Acct", "Online SC", "", "stash", "shared 2")
     tab = loop.tabs[key] = capture.Tab()
     ring = {"name": "Raven Frost", "base": "Ring", "code": "rin", "rarity": "unique",
             "ethereal": False, "sockets": 0, "rolls": [], "review": []}

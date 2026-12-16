@@ -17,6 +17,6 @@ def _page(name: str):
 def topics(kit):
     chat = Topic(slug="chat", title="Chat", blurb="Ask Gemini about your items",
                  render=_page("chat.html"))
-    capture = Topic(slug="capture", title="Capture", blurb="Set the realm and see what is read",
+    capture = Topic(slug="capture", title="Capture", blurb="Set the account and realm, and see what is read",
                     render=_page("capture.html"))
     return [kit["sessions"], chat, capture, kit["docket"], kit["system"]]
