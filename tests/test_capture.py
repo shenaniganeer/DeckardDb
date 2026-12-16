@@ -1,4 +1,8 @@
+import sys
+import threading
+
 import numpy as np
+import pytest
 from PIL import Image
 
 from deckard import capture, item, tooltip
@@ -137,3 +141,20 @@ def test_an_items_cells_come_from_its_base_size():
     assert capture.footprint((1, 1), green) == {(2, 1)}
     assert item.size(item._base_code("Grand Charm")) == (1, 3)
     assert item.size(item._base_code("Edge Bow")) == (2, 3)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to replace an open file")
+def test_the_status_write_waits_for_a_reader_to_close_the_file(tmp_path, monkeypatch):
+    target, src = tmp_path / "status.json", tmp_path / "status.tmp"
+    target.write_text("old")
+    src.write_text("new")
+    reader = open(target)
+    threading.Timer(0.1, reader.close).start()
+    capture.replace(src, target)
+    assert target.read_text() == "new"
+
+    # A reader that never lets go still fails the write.
+    src.write_text("newer")
+    monkeypatch.setattr(capture, "REPLACE_S", 0.05)
+    with open(target), pytest.raises(PermissionError):
+        capture.replace(src, target)
