@@ -18,7 +18,9 @@ seldom reaches the edge:
 - **Hovered**: enough of the ring is the game's green hover tint. Art can fill most of a cell, so
   a share of green pixels counts, not the median colour. The tint is a dull green (green near 94,
   less under a tooltip); green item art (skull helms, a painted shield) and set-item tooltip text
-  are bright, mostly 170-255, so a pixel brighter than `GREEN_MAX` is not tint. Counted as tint,
+  are bright, mostly 170-255, so a pixel brighter than `GREEN_MAX` is not tint. A belt's art
+  leaves as little as 0.11 of the ring tinted, while dull green art outside a hover reaches 0.07,
+  so `GREEN_SHARE` sits between them. Counted as tint,
   the skull helms beside a hovered item joined its cells into one block, and no tooltip was found
   beside it.
 - **Empty**: most of the ring is near black.

@@ -76,6 +76,12 @@ def test_a_gold_quest_item_is_no_unique():
     assert (rec["name"], rec["code"], rec["rarity"]) == ("Horadric Cube", "box", "quest")
 
 
+def test_an_upgraded_set_item_keeps_its_upgraded_base():
+    # Death's Guard is a Sash in the set table; a cube recipe makes it a Demonhide Sash.
+    rec = item.build([[["Death's Guard", "green"]], [["Demonhide Sash", "green"]]])
+    assert (rec["code"], rec["base"], rec["rarity"]) == ("zlb", "Demonhide Sash", "set")
+
+
 def _facet(*stats):
     return item.build([[["Rainbow Facet", "gold"]], [["Jewel", "gold"]]]
                       + [[[s, "blue"]] for s in stats])
