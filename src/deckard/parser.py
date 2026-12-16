@@ -175,9 +175,13 @@ def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
 def _unart(glyphs, cls=None, names=None):
     """Drops art read as glyphs of another colour than the text around it (silver item art under
     a set name read white, "S i igon's"): a run inside a word whose glyphs on both sides share
-    another colour, and a one-glyph end word in a colour no other glyph of the line has. A word
-    is one colour. A glyph of the run with any ink of the word's colour is text that art covers
-    (the apostrophe of "Sigon's" under white gauntlet art) and stays, in the word's colour."""
+    another colour; a run ending a line's end word, in another colour than the rest of it and than
+    every other glyph of the line ("Black Hades'": a white highlight of glove art); and a one-glyph end
+    word in a colour no other glyph of the line has. A word is one colour. A glyph of a run inside
+    or ending a word with any ink of the word's colour is text that art covers (the apostrophe of
+    "Sigon's" under white gauntlet art) and stays, in the word's colour."""
+    keep = lambda run, colour: [(g[0], g[1], g[2], colour) for g in run if cls is not None
+                                and (cls[:, g[1]:g[2]] == names.index(colour)).any()]
     out = list(glyphs)
     i = 1
     while i < len(out) - 1:
@@ -187,15 +191,26 @@ def _unart(glyphs, cls=None, names=None):
         before, after = out[i - 1], out[j]
         if (before[3] == after[3] != out[i][3] and out[i][1] - before[2] < SPACE
                 and after[1] - out[j - 1][2] < SPACE):
-            kept = [(g[0], g[1], g[2], before[3]) for g in out[i:j]
-                    if cls is not None and (cls[:, g[1]:g[2]] == names.index(before[3])).any()]
+            kept = keep(out[i:j], before[3])
             out[i:j] = kept
             i += len(kept)
         else:
             i = j
     words = _words(out)
     for end in (0, -1):
-        if len(words) > 1 and len(words[end]) == 1:
+        w = words[end] if words else []
+        n = 0                                       # the run at the word's outer end
+        while n < len(w) and w[end - n if end else n][3] == w[end][3]:
+            n += 1
+        if 0 < n < len(w):
+            run = w[-n:] if end else w[:n]
+            rest = w[:-n] if end else w[n:]
+            colour = run[0][3]
+            if all(g[3] != colour for v in words if v is not w for g in v) \
+                    and all(g[3] != colour for g in rest):
+                kept = keep(run, rest[0][3])
+                words[end] = rest + kept if end else kept + rest
+        elif len(words) > 1 and len(words[end]) == 1:
             colour = words[end][0][3]
             if all(g[3] != colour for w in words if w is not words[end] for g in w):
                 words.remove(words[end])
