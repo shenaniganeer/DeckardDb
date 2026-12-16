@@ -17,12 +17,15 @@
   button { font: inherit; padding: 2px 14px; border-radius: 6px; border: 0; background: #3b5bdb;
            color: #fff; cursor: pointer; }
   .msg { color: #b3261e; }
-  #tabs { display: flex; flex-wrap: wrap; gap: 16px; }
-  .tab { border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; background: #fff; }
+  #tabs { display: flex; gap: 24px; align-items: flex-start; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .tab { border: 1px solid #3a3a3e; border-radius: 8px; padding: 10px 12px; background: #25262b;
+         color: #e8e8ea; }
   .tab h2 { font-size: 14px; margin: 0 0 8px; }
   .grid { display: grid; gap: 2px; }
-  .cell { width: 14px; height: 14px; border-radius: 2px; }
-  .e { background: #8884; }
+  .cell { width: 28px; height: 28px; border-radius: 3px; }
+  .key .cell { width: 14px; height: 14px; border-radius: 2px; }
+  .e { background: #4a4b52; }
   .r { background: #2f9e44; }
   .u { background: #f08c00; }
   .key { display: flex; gap: 16px; margin: 0 0 12px; font-size: 13px; }
@@ -81,9 +84,12 @@ function show(s) {
   if (s.realms && document.activeElement !== pick) pick.value = s.realm || "";
   $("last").textContent = s.last || "Nothing yet";
   $("message").textContent = s.error || s.message || "";
-  const tabs = $("tabs");
-  tabs.replaceChildren();
+  // As on the game screen: stash and cube on the left, the character's inventory on the right.
+  const left = document.createElement("div"), right = document.createElement("div");
+  left.className = right.className = "side";
+  $("tabs").replaceChildren(left, right);
   for (const t of s.tabs || []) {
+    const tabs = t.container === "inventory" ? right : left;
     const box = document.createElement("div");
     box.className = "tab";
     const h = document.createElement("h2");
@@ -92,7 +98,7 @@ function show(s) {
     if (t.grid) {
       const g = document.createElement("div");
       g.className = "grid";
-      g.style.gridTemplateColumns = `repeat(${t.grid[0].length}, 14px)`;
+      g.style.gridTemplateColumns = `repeat(${t.grid[0].length}, 28px)`;
       for (const row of t.grid) for (const c of row) {
         const cell = document.createElement("i");
         cell.className = "cell " + c;

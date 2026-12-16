@@ -172,3 +172,9 @@ The game tints the hovered item's cells green in the stash, inventory, cube and 
 occupied cells are tinted blue or red and empty cells are black. The green rectangle gives the
 item's top-left cell, keyed `column,row`, or its equipment slot. Shared stash items belong to the
 account under tab `shared 1` to `shared 5`.
+
+## Capture takes the way that costs the game least (2026-12-15, User)
+
+Asked how to cut capture's cost to the game's frame rate, the user chose whichever way affects
+the game least. Capture grabs frames through DXGI desktop duplication (dxcam), about 2.5 ms a
+grab, in place of a GDI grab (mss) at about 22 ms that also stalls the game's drawing.

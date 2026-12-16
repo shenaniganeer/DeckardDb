@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image
 
-from deckard import capture, tooltip
+from deckard import capture, item, tooltip
 from deckard.store import Store
 
 # Where the loop files each sample's hovered item, checked against the screenshots. Shot 38 (the
@@ -29,10 +29,10 @@ PLACED = {
     "shot-22": "Great Wyrm's Ring of Sorcery, stash shared 1 8,5",
     "shot-23": "Grief, right hand",
     "shot-24": "Oath, left hand",
-    "shot-25": "Insight, stash shared 1 4,0",
+    "shot-25": "Insight, stash shared 1 0,6",       # the skull helms at 4,0 and 6,0 have green art
     "shot-32": "Superior Dusk Shroud, stash shared 1 2,6",
     "shot-33": "Dusk Shroud, stash personal 2,3",
-    "shot-34": "Doom Torc, stash personal 3,6",
+    "shot-34": "Doom Torc, stash personal 9,6",     # the tower shield at 2,6 has green art
     "shot-35": "Dimensional Blade, inventory 3,0",
     "shot-36": "Rhyme, stash personal 8,0",
     "shot-43": "Small Charm of Vita, inventory 5,0",
@@ -92,3 +92,14 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     state = (tmp_path / "state.md").read_text(encoding="utf-8")
     assert "Raven Frost" not in state and "|1,0|Dwarf Star|" in state
     store.close()
+
+
+def test_an_items_cells_come_from_its_base_size():
+    # A 1x3 charm whose middle cell's green is hidden by art, beside a cell of green art.
+    green = np.zeros((4, 5))
+    green[2, 1], green[2, 2], green[2, 3] = 0.9, 0.05, 0.8
+    green[3, 0] = 0.3
+    assert capture.footprint((1, 3), green) == {(2, 1), (2, 2), (2, 3)}
+    assert capture.footprint((1, 1), green) == {(2, 1)}
+    assert item.size(item._base_code("Grand Charm")) == (1, 3)
+    assert item.size(item._base_code("Edge Bow")) == (2, 3)

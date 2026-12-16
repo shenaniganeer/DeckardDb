@@ -3,9 +3,10 @@
 `uv run deckard-capture`, or Start on the portal's Capture page, runs the loop in
 `src/deckard/capture.py`. Stop on that page ends only a loop the page started; the loop writes its
 process id into the status file, so the page can tell that a loop started elsewhere is running. The capture key (settings.toml)
-arms and disarms it. While armed it grabs the D2R window each tick. It reads a frame once two
-grabs in a row match (the image is still), a panel is open, and the frame differs from the last
-one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
+arms and disarms it. While armed it grabs the D2R window each tick through DXGI desktop
+duplication (dxcam), which reads the primary monitor only. It reads a frame once two grabs in a
+row match over the open panels (the image is still), a panel is open, and the frame differs from
+the last one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
 sample screenshots. Rulings: [records/decisions.md](../records/decisions.md).
 
 ## Where an item is
@@ -19,10 +20,13 @@ seldom reaches the edge:
 - **Empty**: most of the ring is near black.
 - **Holding an item**: anything else, blue or red tinted, or covered by art.
 
-The hovered cells' top-left one keys the item (`column,row`), or the slot's name for equipment.
-The tooltip darkens the cells under it, keeping their hue, so a hover under a tooltip still
-shows. A set item's green tooltip text looks like a hover, so a hover clear of every tooltip
-wins over one under a tooltip.
+An item covers the cells its base item's size gives (d2data `invwidth` x `invheight`). The loop
+places that rectangle where the cells' rings hold the most green, and its top-left cell keys the
+item (`column,row`); for equipment, the slot's name keys it. The green cells alone do not give the
+shape: item art and a tooltip break the tint inside the footprint, and green item art (a painted
+shield, a skull helm) or a set item's green tooltip text tints cells outside it. The tooltip darkens
+the cells under it, keeping their hue, so a hover under a tooltip still shows. Between grids and
+equipment slots, a hover clear of every tooltip wins over one under a tooltip.
 
 ## When a tab is stored
 
