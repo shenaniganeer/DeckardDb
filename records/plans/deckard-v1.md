@@ -52,7 +52,7 @@ Status: done
 - Check: `uv run pytest` exits 0.
 
 ### 4. Tooltip locator and parser
-Status: open
+Status: done
 
 - Built: `src/deckard/tooltip.py` finds a tooltip by its one-pixel grey frame and the divider above
   the click hints (about 120 ms per frame), then finds frameless tooltips by their darkening
@@ -60,11 +60,11 @@ Status: open
   is found, with no false box; method in `docs/tooltip.md`.
 - Built: `src/deckard/parser.py` reads a tooltip into coloured lines and hints by matching glyphs
   learned from the checked transcripts (about 60 ms per line); method in `docs/tooltip.md`.
-- Open: bring the frameless pass toward 0.5 s per frame.
-- Intent: match the coloured lines to d2data stat wording and ranges and build the item record;
-  unmatched lines go to the review list.
-- Check: the locator's box holds every tooltip line on all tooltip screenshots; `uv run pytest
-  tests/test_parser.py` passes on every sample tooltip.
+- Built: `src/deckard/lines.py` matches each line to its game string, and `src/deckard/item.py`
+  identifies the item and builds its record, checking unique, set, runeword and superior rolls
+  against the d2data ranges; method in `docs/tooltip.md`. Speeding the frameless pass is a docket
+  feature.
+- Check: `uv run pytest tests/test_parser.py tests/test_item.py` passes on every sample tooltip.
 
 ### 5. Panel detection and the armed capture loop
 Status: blocked by step 1

@@ -1,0 +1,382 @@
+"""Builds the item record from a tooltip's coloured lines (method: docs/tooltip.md, "Identifying
+the item"; form: records/decisions.md, "A parsed item record holds identity, variable rolls and a
+review list").
+"""
+
+import re
+from dataclasses import dataclass
+from functools import cache
+
+from deckard import lines, tables
+
+# Strings the game composes from a prop's arguments rather than from one of its stats' strings.
+_EXTRA_KEYS = {
+    "dmg%": {"strModEnhancedDamage"},
+    "dmg-min": {"ModStr1g"},
+    "dmg-max": {"ModStr1f"},
+    "dmg-cold": {"strModColdDamageRange", "strModColdDamage"},
+    "dmg-fire": {"strModFireDamageRange", "strModFireDamage"},
+    "dmg-ltng": {"strModLightningDamageRange", "strModLightningDamage"},
+    "dmg-mag": {"strModMagicDamageRange", "strModMagicDamage"},
+    "dmg-pois": {"strModPoisonDamage", "strModPoisonDamageRange"},
+    "indestruct": {"ModStre9s"},
+    "rep-dur": {"ModStre9u"},
+    "cold-min": {"strModColdDamageRange"}, "cold-max": {"strModColdDamageRange"},
+    "fire-min": {"strModFireDamageRange"}, "fire-max": {"strModFireDamageRange"},
+    "ltng-min": {"strModLightningDamageRange"}, "ltng-max": {"strModLightningDamageRange"},
+    "mag-min": {"strModMagicDamageRange"}, "mag-max": {"strModMagicDamageRange"},
+}
+# A damage range line written from two props: its first number is the min prop's, its second the
+# max prop's.
+_PAIRS = {"strModColdDamageRange": ("cold-min", "cold-max"),
+          "strModFireDamageRange": ("fire-min", "fire-max"),
+          "strModLightningDamageRange": ("ltng-min", "ltng-max"),
+          "strModMagicDamageRange": ("mag-min", "mag-max")}
+# item_addclassskills names one string per class, by the class index in the prop's val1.
+_CLASS_SKILL_KEYS = ["ModStr3a", "ModStr3d", "ModStr3c", "ModStr3b", "ModStr3e",
+                     "ModStre8a", "ModStre8b"]
+# Props whose min and max are not a value range (a chance and a skill level, charges and a level,
+# a damage pair, a duration): the line's value is not checked against them.
+_NOT_A_RANGE = {"hit-skill", "gethit-skill", "att-skill", "kill-skill", "death-skill",
+                "levelup-skill", "charged", "dmg-cold", "dmg-fire", "dmg-ltng", "dmg-mag",
+                "dmg-pois", "dmg-norm", "rep-dur", "rep-quant"}
+_SOCKETS = {"Socketable", "strItemModEtherealSocketed"}
+_ETHEREAL = {"strethereal", "strItemModEtherealSocketed"}
+
+
+@dataclass(frozen=True)
+class Prop:
+    code: str
+    lo: int
+    hi: int
+    group: int      # alternatives of one property group share a group; one of them rolls
+    par: str | int | None = None
+
+
+def _text(line) -> str:
+    return "".join(t for t, _ in line)
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.split()).lower()
+
+
+def _name(key: str) -> str:
+    """A table key's display name: the string it names, or the key itself when it names none."""
+    return tables.strings().get(key, key)
+
+
+@cache
+def _bases() -> dict[str, list[tuple[str, str]]]:
+    """Base items by normalized display name: [(code, namestr)]."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for t in ("weapons", "armor", "misc"):
+        for row in tables.table(t).values():
+            if "code" in row:
+                ns = row.get("namestr") or row["code"]
+                out.setdefault(_norm(_name(ns)), []).append((row["code"], ns))
+    return out
+
+
+def _base_code(name: str) -> str:
+    """The code of the base item a display name names; several items share some names, and the
+    one that owns the name string (namestr equals its code) is the item."""
+    found = _bases().get(_norm(name), [])
+    if len(found) > 1:
+        found = [f for f in found if f[0] == f[1]]
+    if len(found) != 1:
+        raise ValueError(f"base {name!r} names {len(found)} items")
+    return found[0][0]
+
+
+def _base_name(code: str) -> str:
+    for t in ("weapons", "armor", "misc"):
+        row = tables.table(t).get(code)
+        if row is not None and row.get("code") == code:
+            return _name(row.get("namestr") or code)
+    raise ValueError(f"no base item has code {code!r}")
+
+
+def _by_display(table: str, field: str) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for row in tables.table(table).values():
+        if row.get(field):
+            out.setdefault(_norm(_name(row[field])), []).append(row)
+    return out
+
+
+_uniques = cache(lambda: _by_display("uniqueitems", "index"))
+_sets = cache(lambda: _by_display("setitems", "index"))
+_runewords = cache(lambda: _by_display("runes", "Name"))
+
+
+@cache
+def _prop_keys(code: str, val: int | None = None) -> frozenset[str]:
+    """Game strings a prop's line can be written in."""
+    keys = set(_EXTRA_KEYS.get(code, ()))
+    p = tables.table("properties").get(code)
+    if p is None:
+        return frozenset(keys)
+    isc = tables.table("itemstatcost")
+    for i in range(1, 8):
+        st = isc.get(p.get(f"stat{i}") or "")
+        if st is None:
+            continue
+        if st["Stat"] == "item_addclassskills":
+            keys.add(_CLASS_SKILL_KEYS[p.get(f"val{i}", 0)])
+        elif st["Stat"] == "item_addskill_tab":
+            keys.update(k for k in tables.strings() if k.startswith("StrSklTabItem"))
+        else:
+            keys.update(st[f] for f in ("descstrpos", "descstrneg", "dgrpstrpos", "dgrpstrneg")
+                        if st.get(f))
+    return frozenset(keys)
+
+
+def _negative_key(code: str, key: str) -> bool:
+    """The line is written with the stat's negative string, which prints the magnitude."""
+    p = tables.table("properties").get(code) or {}
+    isc = tables.table("itemstatcost")
+    for i in range(1, 8):
+        st = isc.get(p.get(f"stat{i}") or "")
+        if st and st.get("descstrneg") == key and st.get("descstrpos") != key:
+            return True
+    return False
+
+
+def _expand(props: list[tuple], first: int = 0) -> list[Prop]:
+    """Props with each property group replaced by its alternatives; groups are numbered from
+    `first`."""
+    groups = tables.table("propertygroups")
+    out = []
+    for g, (code, par, lo, hi) in enumerate(props, first):
+        if code in groups:
+            row = groups[code]
+            for j in range(1, 10):
+                if row.get(f"Prop{j}"):
+                    out.append(Prop(row[f"Prop{j}"], row.get(f"ModMin{j}", 0),
+                                    row.get(f"ModMax{j}", 0), g))
+        else:
+            out.append(Prop(code, lo, hi, g, par))
+    return out
+
+
+def _cols(row: dict, code: str, par: str, lo: str, hi: str, n: int) -> list[tuple]:
+    return [(row[code.format(i)], row.get(par.format(i)), row.get(lo.format(i), 0),
+             row.get(hi.format(i), 0))
+            for i in range(1, n + 1) if row.get(code.format(i))]
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+@cache
+def _skill(par: str | int) -> str:
+    """A prop parameter as a skill name, squashed; skills are named by name or by id."""
+    if isinstance(par, int):
+        row = next((r for r in tables.table("skills").values() if r.get("*Id") == par), None)
+        return _squash(row["skill"]) if row else str(par)
+    return _squash(par)
+
+
+def _quality_props(code: str, first: int) -> list[Prop]:
+    """The mods a superior base of this item can carry, each code once."""
+    kind = ("weapon" if code in tables.table("weapons")
+            else "shield" if _is_shield(code) else "armor")
+    seen = {}
+    for row in tables.table("qualityitems").values():
+        if row.get(kind):
+            for c, par, lo, hi in _cols(row, "mod{}code", "mod{}param", "mod{}min", "mod{}max", 2):
+                seen.setdefault(c, (c, None, lo, hi))
+    return _expand(list(seen.values()), first)
+
+
+def _is_shield(code: str) -> bool:
+    types = tables.table("itemtypes")
+    row = tables.table("armor").get(code)
+    todo = [row["type"]] if row else []
+    while todo:
+        t = todo.pop()
+        if t == "shld":
+            return True
+        r = types.get(t) or {}
+        todo += [r[e] for e in ("Equiv1", "Equiv2") if r.get(e)]
+    return False
+
+
+@cache
+def _gems() -> dict[str, dict]:
+    return {r["code"]: r for r in tables.table("gems").values()}
+
+
+def _rune_props(rw: dict, base: str) -> list[tuple[str, int, int]]:
+    """The props the runeword's runes give in this base."""
+    slot = ("weaponMod" if base in tables.table("weapons")
+            else "shieldMod" if _is_shield(base) else "helmMod")
+    out = []
+    for i in range(1, 7):
+        rune = _gems().get(rw.get(f"Rune{i}") or "")
+        if rune:
+            out += _cols(rune, slot + "{}Code", slot + "{}Param", slot + "{}Min",
+                         slot + "{}Max", 3)
+    return out
+
+
+def _runes_text(rw: dict) -> str:
+    return "".join(_name(rw[f"Rune{i}"] + "L") for i in range(1, 7) if rw.get(f"Rune{i}"))
+
+
+def _hits(m: lines.Match, props: list[Prop], used: set[int]) -> list[Prop]:
+    """The unused props the line's string can write; a line naming a skill takes only the props
+    of that skill."""
+    hit = [p for p in props if p.group not in used and m.key in _prop_keys(p.code)]
+    if m.texts and any(_names_skill(p.code) for p in hit):
+        names = {_squash(t) for t in m.texts}
+        hit = [p for p in hit if _names_skill(p.code) and _skill(p.par) in names]
+    return hit
+
+
+@cache
+def _names_skill(code: str) -> bool:
+    """The prop's parameter is a skill its line names: on-hit, charged, aura and single-skill
+    stats (descfuncs 15, 16, 24, 27, 28)."""
+    p = tables.table("properties").get(code) or {}
+    st = tables.table("itemstatcost").get(p.get("stat1") or "") or {}
+    return st.get("descfunc") in (15, 16, 24, 27, 28)
+
+
+def _check_rolls(stat_lines: list[str], tiers: list[list[Prop]], entry: str):
+    """Rolls and review entries for an item whose stats come from table entries. A line is
+    explained by the first tier that can write it."""
+    rolls, review = [], []
+    used: set[int] = set()
+    for text in stat_lines:
+        ms = lines.match(text)
+        if not ms:
+            review.append({"line": text, "reason": "matches no game string"})
+            continue
+        m, hit = next(((m, h) for props in tiers for m in ms
+                       if (h := _hits(m, props, used))), (None, []))
+        if not hit:
+            review.append({"line": text, "reason": f"matches no property of {entry}"})
+            continue
+        used.update(p.group for p in hit)
+        if m.per_level or any(p.code in _NOT_A_RANGE for p in hit) or not m.numbers:
+            continue
+        if m.key in _PAIRS and len(m.numbers) == 2:
+            sides = [[p for p in hit if p.code == c] for c in _PAIRS[m.key]]
+            values = list(m.numbers)
+        else:
+            sides = [hit]
+            values = [-m.numbers[0] if _negative_key(hit[0].code, m.key) else m.numbers[0]]
+        for side, value in zip(sides, values):
+            lo, hi = sum(min(p.lo, p.hi) for p in side), sum(max(p.lo, p.hi) for p in side)
+            if lo != hi:
+                rolls.append({"line": text, "key": m.key, "value": value, "range": [lo, hi]})
+            if not lo <= value <= hi:
+                review.append({"line": text, "reason": f"{value} lies outside {lo}-{hi}"})
+    return rolls, review
+
+
+def _all_rolls(stat_lines: list[str]):
+    """Rolls and review entries for an item whose stats are all variable."""
+    rolls, review = [], []
+    for text in stat_lines:
+        ms = lines.match(text)
+        if ms:
+            rolls.append({"line": text, "key": ms[0].key, "value": list(ms[0].numbers)})
+        else:
+            review.append({"line": text, "reason": "matches no game string"})
+    return rolls, review
+
+
+def _one(rows: list[dict], what: str, name: str) -> dict:
+    if len(rows) != 1:
+        raise ValueError(f"{what} {name!r} matches {len(rows)} table entries")
+    return rows[0]
+
+
+@cache
+def _affix_names(table: str, field: str) -> frozenset[str]:
+    return frozenset(_norm(_name(r[field])) for r in tables.table(table).values() if r.get(field))
+
+
+def _magic_parts(name: str) -> tuple[str, list[str]]:
+    """The base a magic name holds, and any affix of it the affix tables lack."""
+    words = name.split()
+    pre, suf = _affix_names("magicprefix", "Name"), _affix_names("magicsuffix", "Name")
+    for i in range(len(words)):
+        for j in range(len(words), i, -1):
+            base = " ".join(words[i:j])
+            if _norm(base) in _bases():
+                p, s = " ".join(words[:i]), " ".join(words[j:])
+                bad = [a for a, known in ((p, pre), (s, suf)) if a and _norm(a) not in known]
+                return base, bad
+    raise ValueError(f"magic name {name!r} holds no base item name")
+
+
+def build(tip_lines: list) -> dict:
+    """The item record for a tooltip's lines, as the parser gives them."""
+    first = tip_lines[0]
+    name, colour = _text(first), first[0][1]
+    second = tip_lines[1] if len(tip_lines) > 1 else []
+    review: list[dict] = []
+    head = 1
+    tiers: list[list[Prop]] | None = None
+    if colour == "gold" and len(tip_lines) > 2 and _text(tip_lines[2]).startswith("'"):
+        rarity, base, head = "runeword", _text(second), 3
+        code = _base_code(base)
+        runes = _text(tip_lines[2]).strip("'")
+        rw = _one([r for r in _runewords().get(_norm(name), []) if _runes_text(r) == runes],
+                  "runeword", name)
+        props = _expand(_cols(rw, "T1Code{}", "T1Param{}", "T1Min{}", "T1Max{}", 7)
+                        + _rune_props(rw, code))
+        tiers = [props, _quality_props(code, len(props))]
+    elif colour in ("gold", "green"):
+        rarity, base, head = ("unique" if colour == "gold" else "set"), _text(second), 2
+        table = _uniques() if colour == "gold" else _sets()
+        field = "code" if colour == "gold" else "item"
+        entry = _one([r for r in table.get(_norm(name), [])
+                      if _norm(_base_name(r[field])) == _norm(base)], rarity, name)
+        code = entry[field]
+        tiers = [_expand(_cols(entry, "prop{}", "par{}", "min{}", "max{}", 12))]
+    elif colour in ("yellow", "orange") and second and second[0][1] == colour:
+        rarity, base, head = ("rare" if colour == "yellow" else "crafted"), _text(second), 2
+        code = _base_code(base)
+        words = name.split()
+        pre, suf = _affix_names("rareprefix", "name"), _affix_names("raresuffix", "name")
+        if len(words) != 2 or _norm(words[0]) not in pre or _norm(words[1]) not in suf:
+            review.append({"line": name, "reason": "is not a rare name pair"})
+    elif colour == "blue":
+        rarity = "magic"
+        base, bad = _magic_parts(name)
+        code = _base_code(base)
+        review += [{"line": name, "reason": f"{a!r} is no magic affix"} for a in bad]
+    else:
+        superior = _name("Hiquality") + " "
+        rarity = "superior" if name.startswith(superior) else "normal"
+        base = name[len(superior):] if rarity == "superior" else name
+        code = _base_code(base)
+        if rarity == "superior":
+            tiers = [_quality_props(code, 0)]
+
+    ethereal, sockets = False, 0
+    stat_lines = []
+    for line in tip_lines[head:]:
+        if not line or any(c != "blue" for _, c in line):
+            continue
+        text = _text(line)
+        keys = {m.key: m for m in lines.match(text)}
+        if keys.keys() & (_SOCKETS | _ETHEREAL):
+            ethereal |= bool(keys.keys() & _ETHEREAL)
+            sock = next((keys[k] for k in _SOCKETS if k in keys), None)
+            sockets = sock.numbers[0] if sock else sockets
+        else:
+            stat_lines.append(text)
+
+    if tiers is not None:
+        rolls, more = _check_rolls(stat_lines, tiers, name)
+    else:
+        rolls, more = _all_rolls(stat_lines)
+    return {"name": name, "base": base, "code": code, "rarity": rarity, "ethereal": ethereal,
+            "sockets": sockets, "rolls": rolls, "review": review + more}

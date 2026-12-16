@@ -16,7 +16,8 @@ from pathlib import Path
 DATA = Path(__file__).parent / "data" / "d2data"
 TABLES = ["itemstatcost", "properties", "uniqueitems", "setitems", "sets", "runes",
           "allstrings-eng", "armor", "weapons", "misc", "itemtypes", "skills", "skilldesc",
-          "magicprefix", "magicsuffix", "rareprefix", "raresuffix"]
+          "magicprefix", "magicsuffix", "rareprefix", "raresuffix", "gems", "propertygroups",
+          "qualityitems"]
 
 
 @cache

@@ -1,0 +1,84 @@
+import json
+
+from deckard import item
+
+# shot: (name, base code, rarity, ethereal, sockets), read off the screenshots.
+IDENTITY = {
+    "shot-01": ("Arreat's Face", "baa", "unique", False, 1),
+    "shot-02": ("Skullder's Ire", "xpl", "unique", False, 0),
+    "shot-03": ("Gore Rider", "xhb", "unique", False, 0),
+    "shot-04": ("Tomb Reaver", "7pa", "unique", False, 3),
+    "shot-05": ("The Reaper's Toll", "7s8", "unique", False, 0),
+    "shot-06": ("Bonehew", "7o7", "unique", False, 2),
+    "shot-07": ("Dwarf Star", "rin", "unique", False, 0),
+    "shot-08": ("Nagelring", "rin", "unique", False, 0),
+    "shot-09": ("Raven Frost", "rin", "unique", False, 0),
+    "shot-10": ("The Eye of Etlich", "amu", "unique", False, 0),
+    "shot-11": ("Highlord's Wrath", "amu", "unique", False, 0),
+    "shot-12": ("Renewed Bone Break", "cs2", "unique", False, 0),
+    "shot-13": ("Gheed's Fortune", "cm3", "unique", False, 0),
+    "shot-14": ("Aldur's Advance", "xtb", "set", False, 0),
+    "shot-15": ("Trang-Oul's Girth", "utc", "set", False, 0),
+    "shot-16": ("Laying of Hands", "ulg", "set", False, 0),
+    "shot-17": ("Shadow Circle", "rin", "rare", False, 0),
+    "shot-18": ("Eagle Blazer", "mbt", "rare", False, 0),
+    "shot-19": ("Rune Nails", "mbt", "rare", False, 0),
+    "shot-20": ("Small Charm of Vita", "cm1", "magic", False, 0),
+    "shot-21": ("Sharp Grand Charm", "cm3", "magic", False, 0),
+    "shot-22": ("Great Wyrm's Ring of Sorcery", "rin", "magic", False, 0),
+    "shot-23": ("Grief", "7cr", "runeword", False, 5),
+    "shot-24": ("Oath", "7gs", "runeword", True, 4),
+    "shot-25": ("Insight", "9wc", "runeword", True, 4),
+    "shot-26": ("Perfect Topaz", "gpy", "normal", False, 0),
+    "shot-27": ("Perfect Ruby", "gpr", "normal", False, 0),
+    "shot-28": ("Emerald", "gsg", "normal", False, 0),
+    "shot-29": ("Ber Rune", "r30", "normal", False, 0),
+    "shot-30": ("Sur Rune", "r29", "normal", False, 0),
+    "shot-31": ("Cham Rune", "r32", "normal", False, 0),
+    "shot-32": ("Superior Dusk Shroud", "uui", "superior", False, 3),
+    "shot-33": ("Dusk Shroud", "uui", "normal", True, 4),
+    "shot-34": ("Doom Torc", "amu", "crafted", False, 0),
+    "shot-35": ("Dimensional Blade", "9cr", "magic", False, 0),
+    "shot-36": ("Rhyme", "bsh", "runeword", False, 2),
+    "shot-43": ("Small Charm of Vita", "cm1", "magic", False, 0),
+    "shot-44": ("Sharp Grand Charm", "cm3", "magic", False, 0),
+}
+# The magic find of the gem in Arreat's Face's socket is no property of the unique.
+REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"]}
+
+
+def _records(samples):
+    tr = json.loads((samples / "expected" / "transcripts.json").read_text(encoding="utf-8"))
+    return {shot: item.build(tip["lines"]) for shot, tips in tr.items() for tip in tips}
+
+
+def test_identifies_every_sample_tooltip(samples):
+    recs = _records(samples)
+    assert recs.keys() == IDENTITY.keys()
+    wrong = [f"{shot}: {got}, expected {IDENTITY[shot]}" for shot, r in recs.items()
+             if (got := (r["name"], r["code"], r["rarity"], r["ethereal"], r["sockets"]))
+             != IDENTITY[shot]]
+    assert not wrong, "\n".join(wrong)
+
+
+def test_reviews_only_lines_no_table_explains(samples):
+    got = {shot: [e["line"] for e in r["review"]] for shot, r in _records(samples).items()
+           if r["review"]}
+    assert got == REVIEW
+
+
+def test_rolls_hold_variable_stats_with_their_range(samples):
+    recs = _records(samples)
+    arreat = {x["line"]: (x["value"], x["range"]) for x in recs["shot-01"]["rolls"]}
+    assert arreat == {"6% Life stolen per hit": (6, [3, 6]),
+                      "+174% Enhanced Defense": (174, [150, 200])}
+    etlich = [(x["value"], x["range"]) for x in recs["shot-10"]["rolls"]
+              if x["line"] == "Adds 1-4 cold damage"]
+    assert etlich == [(1, [1, 2]), (4, [3, 5])]
+    insight = {x["line"]: x["range"] for x in recs["shot-25"]["rolls"]}
+    assert insight["Level 15 Meditation Aura When Equipped"] == [12, 17]
+    assert "+5 to all Attributes" not in insight
+    # Superior base mods under a runeword: the runeword has no enhanced defense.
+    assert [(x["value"], x["range"]) for x in recs["shot-36"]["rolls"]] == [(9, [5, 15])]
+    # Magic, rare and crafted items keep every stat line, with no range.
+    assert [x["value"] for x in recs["shot-17"]["rolls"]] == [[6], [6], [3], [26], [27]]
