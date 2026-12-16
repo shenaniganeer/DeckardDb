@@ -450,7 +450,9 @@ def build(tip_lines: list) -> dict:
             entries = [r for r in named if code in _versions(r[field])]
         if not entries:
             raise ValueError(f"{rarity} {name!r} matches 0 table entries")
-    elif colour in ("yellow", "orange") and second and second[0][1] == colour:
+    elif (colour in ("yellow", "orange") and second and second[0][1] == colour
+          and _norm(name) not in _bases()):
+        # An orange base's name (a Worldstone Shard) is followed by an orange use line.
         rarity, base, head = ("rare" if colour == "yellow" else "crafted"), _text(second), 2
         code = _base_code(base)
         words = name.split()

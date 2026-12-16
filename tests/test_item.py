@@ -81,6 +81,14 @@ def test_a_gold_quest_item_is_no_unique():
     assert (rec["code"], rec["rarity"]) == ("std", "quest")
 
 
+def test_an_orange_base_name_is_no_crafted_item():
+    # A live frame's Worldstone Shard: an orange name, then an orange use line.
+    rec = item.build([[["Western Worldstone Shard", "orange"]],
+                      [["Right Click to terrorize Act 1", "orange"]]])
+    assert (rec["name"], rec["code"], rec["rarity"], rec["review"]) == (
+        "Western Worldstone Shard", "xa1", "normal", [])
+
+
 def test_an_unidentified_item_is_known_by_its_base_and_rarity():
     # Live frame: the set entry is the only one on Mesh Boots.
     rec = item.build([[["Mesh Boots", "green"]], [["Defense: 37", "white"]],

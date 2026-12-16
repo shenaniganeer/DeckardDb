@@ -5,7 +5,7 @@ from it" and "A stash tab's record is replaced when every occupied cell has been
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
 
 from deckard.settings import ROOT
@@ -67,6 +67,13 @@ class Store:
         """Records the item read at one place, replacing what was there."""
         with self.con:
             self._insert(place, record, quantity)
+        self.write_state()
+
+    def remove(self, place: Place):
+        """Drops the item stored at one place."""
+        with self.con:
+            self.con.execute("DELETE FROM item WHERE account=? AND realm=? AND character=? AND "
+                             "container=? AND tab=? AND cell=?", astuple(place))
         self.write_state()
 
     def replace_tab(self, account: str, realm: str, character: str, container: str, tab: str,

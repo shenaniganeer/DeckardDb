@@ -48,7 +48,9 @@ TINT = 1.6           # and at least this many times its red and its blue
 GREEN_SHARE = 0.09   # a hovered cell's ring is at least this share tinted pixels: a belt's art
                      # leaves 0.11; art and text outside a hover reach 0.07
 UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
-CENTRED = 3          # px; a mirrored tooltip's centre and its item's lie at most this far apart
+BARE = 5.0           # mean brightness difference from the empty inventory reference's slot below
+                     # which an equipment slot is empty: empty slots measure 0.2 at most, worn 10+
+CENTRED = 3         # px; a mirrored tooltip's centre and its item's lie at most this far apart
 
 
 @dataclass(frozen=True)
@@ -215,10 +217,10 @@ class Tab:
 
 @dataclass
 class Worn:
-    """A character's equipment read so far, by slot. A hand slot is named with its weapon set, as
-    "right hand II". The cell ring cannot tell an empty slot, whose art sits well inside it, so a
-    slot is read or not yet read, and a stored item is replaced only by one read in its slot."""
+    """A character's equipment read so far, by slot, and the slots seen empty. A hand slot is named
+    with its weapon set, as "right hand II"."""
     items: dict[str, dict] = field(default_factory=dict)
+    empty: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -434,6 +436,10 @@ class Loop:
             active = weapon_set(rgb, self.sets, touched)
             for name, box in self.equipped.items():
                 if _tint(rgb, box) != "h":
+                    if observe and not touched(box) and self._bare(rgb, box):
+                        at = f"{name} {active}" if name in self.sets else name
+                        if name not in self.sets or active is not None:
+                            self._unequip(key, worn, at)
                     continue
                 if name in self.sets:
                     if active is None:
@@ -456,6 +462,7 @@ class Loop:
             if isinstance(tab, Worn):
                 self.store.put(Place(*key, at), record)
                 tab.items[at] = record
+                tab.empty.discard(at)
                 self.last = f"{label(record)}, {at}"
             else:
                 green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
@@ -474,6 +481,18 @@ class Loop:
             self._flush(key, grid)
         return None
 
+    def _bare(self, rgb, box) -> bool:
+        """Whether the equipment slot shows the empty inventory reference's picture of it."""
+        x0, y0, x1, y1 = box
+        empty = self.references["inventory"][y0:y1, x0:x1]
+        return float(np.abs(rgb[y0:y1, x0:x1].astype(np.float32).mean(2) - empty).mean()) < BARE
+
+    def _unequip(self, key, worn: Worn, slot: str):
+        """Records the slot as seen empty, dropping a stored item that was there."""
+        worn.empty.add(slot)
+        if worn.items.pop(slot, None) is not None:
+            self.store.remove(Place(*key, slot))
+
     def _flush(self, key, grid):
         """Replaces the tab's stored items once every occupied cell has been read; until then,
         saves how far it has been read."""
@@ -491,7 +510,9 @@ class Loop:
     def _fixed(self, rgb, where, name, covered):
         key = (*where, "", "stash", name)
         tab = self.tabs.setdefault(key, Fixed())
-        tab.seen.update(counts.read(rgb, name, self.digits, covered, self.slots))
+        # The hover's green hides a slot's count, so a hovered slot is read once it is not.
+        hover = [box for box in self.slots[name].values() if _tint(rgb, box) == "h"]
+        tab.seen.update(counts.read(rgb, name, self.digits, [*covered, *hover], self.slots))
         if len(tab.seen) < len(self.slots[name]):
             return
         now = {n: (fixed_record(n), c) for n, c in tab.seen.items() if c}
@@ -541,6 +562,8 @@ class Loop:
         weapon set holds a two-handed weapon, that weapon, whose greyed copy the game draws there."""
         if name in worn.items:
             return label(worn.items[name])
+        if name in worn.empty:
+            return "empty"
         if base in self.sets:
             other = next(b for b in self.sets if b != base) + name[len(base):]
             if other in worn.items and item.two_handed(worn.items[other]["code"]):

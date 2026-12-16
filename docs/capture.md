@@ -57,8 +57,11 @@ touches (`weapon_set`, boxes in `grids.toml`), and stores a hand slot under its 
 `right hand II`. When a tooltip covers both hands' tabs, a hovered weapon is not read. The swap set
 is read once the player swaps to it and hovers each weapon.
 
-The cell ring cannot tell an empty equipment slot, since item art sits well inside the slot, so a
-slot shows as read or not yet read, and a stored item is replaced only by one read in its slot.
+The cell ring cannot tell an empty equipment slot, since item art sits well inside the slot. An
+empty slot shows the game's placeholder art instead, the same as in the empty inventory reference
+(`samples/references/inventory.png`): a slot whose brightness lies within `BARE` of the
+reference's, seen with no tooltip over it, is empty, and its stored item drops out. Empty slots are
+not stored, so after a restart they show unread until the inventory is next open.
 
 ## When a tab is stored
 
