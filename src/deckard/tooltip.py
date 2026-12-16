@@ -165,7 +165,8 @@ GAP = (1, 6)                   # px between a tooltip and the grid item it sits 
 CLEAR = 8                      # px a mirrored tooltip's sides keep from the frame's left and right edge
 AT_EDGE = 4                    # px from the frame's left or right edge: a side pushed against it
 PLACE = (-8, 6)                # px a tooltip's near side lies inside (-) or outside (+) its item's edge
-INSET = 10                     # px inside a tooltip's near side: rows with no text, read for its span
+PROBE = 21                     # px out from the item's edge read for a tooltip's span: its near side
+                               # lies within PLACE, and its 15 rows inside that side hold no text
 SPAN_MIN = 10                  # darkened px around the item's centre column that show a tooltip there
 MARGIN = 64                    # px a search window reaches beyond the span read and the item's edge
 
@@ -210,21 +211,28 @@ def _windows(rgb: np.ndarray, R: np.ndarray, item):
     H, W = rgb.shape[:2]
     x0, y0, x1, y1 = item
     cx = (x0 + x1) // 2
-    for side, y, rows in (("below", y1 + INSET, (y1 - MARGIN, H - 1)),
-                          ("above", y0 - INSET, (0, y0 + MARGIN)),
-                          ("pushed", H - 1 - AT_EDGE - INSET, (0, H - 1))):
-        if not 2 <= y < H - 2:
+    for side, probe, rows in (("below", (y1 + 1, y1 + PROBE), (y1 - MARGIN, H - 1)),
+                              ("above", (y0 - PROBE, y0 - 1), (0, y0 + MARGIN)),
+                              ("pushed", (H - AT_EDGE - PROBE, H - 1 - AT_EDGE), (0, H - 1))):
+        ya, yb = max(probe[0], 0), min(probe[1], H - 1)
+        if ya > yb:
             continue
-        q = _brightness(rgb[y - 2:y + 3]) / np.maximum(R[y - 2:y + 3], 1)
-        comparable = R[y - 2:y + 3] >= REF_MIN
-        d = (comparable & (q >= DARK_LO) & (q <= DARK_HI)).sum(0)
-        u = (comparable & (np.abs(q - 1) < SAME)).sum(0)
+        q = _brightness(rgb[ya:yb + 1]) / np.maximum(R[ya:yb + 1], 1)
+        comparable = R[ya:yb + 1] >= REF_MIN
+        d = comparable & (q >= DARK_LO) & (q <= DARK_HI)
+        u = comparable & (np.abs(q - 1) < SAME)
+        # Rows of the probe the tooltip covers read darkened around the item's centre column;
+        # rows between the tooltip and the item read unchanged.
         a, z = max(cx - WIN, 0), min(cx + WIN, W)
+        dr, ur = d[:, a:z].sum(1), u[:, a:z].sum(1)
+        inside = (dr > 0) & (dr >= 3 * ur)
+        d, u = d[inside].sum(0), u[inside].sum(0)
         if d[a:z].sum() < SPAN_MIN or d[a:z].sum() < 3 * u[a:z].sum():
             continue
-        # Walk out a window at a time until unchanged art outweighs darkened; art the reference
-        # cannot compare (empty cells, item art) says nothing and is walked over.
-        out = lambda a, z: u[a:z].sum() >= WIN_MATCH and u[a:z].sum() > d[a:z].sum()
+        # Walk out a window at a time until unchanged art outweighs darkened three to one; art the
+        # reference cannot compare (empty cells, item art) says nothing and is walked over, and
+        # matches it by chance in a few pixels.
+        out = lambda a, z: u[a:z].sum() >= WIN_MATCH and u[a:z].sum() > 3 * d[a:z].sum()
         while a > 0 and not out(max(a - WIN, 0), a):
             a -= WIN
         while z < W and not out(z, z + WIN):
@@ -365,7 +373,7 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
     shift = lambda boxes: [(l + ox, t + oy, r + ox, b + oy) for l, t, r, b in boxes]
     if beside is not None:
         bx0, by0, bx1, by1 = beside
-        return shift(_mirrored((CLEAR - ox, Wf - 1 - CLEAR - ox),
+        return shift(_mirrored((max(CLEAR - ox, 0), min(Wf - 1 - CLEAR - ox, L.shape[1] - 1)),
                                (bx0 - ox, by0 - oy, bx1 - ox, by1 - oy),
                                left, right, top, bottom, bottom_by_reference, boxes_ok))
 
@@ -418,7 +426,7 @@ def _mirrored(clear, beside, left, right, top, bottom, bottom_by_reference, boxe
     interior, top and bottom pass `boxes_ok`. The side strips are not checked: the mirrored side
     has nothing to see, and the seen side often lies over the game world, where the reference
     panel's scene differs; the darkening across the seen side's edge proves it. Both sides lie
-    within `clear`, the columns CLEAR px inside the frame's edges."""
+    within `clear`, the columns CLEAR px inside the frame's edges and inside the window."""
     x0, y0, x1, y1 = beside
     found = {}                  # box -> edge matches along its seen side
     for seen, mirror in ((left, lambda v: (v, x0 + x1 - v)), (right, lambda v: (x0 + x1 - v, v))):

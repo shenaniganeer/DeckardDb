@@ -52,10 +52,13 @@ a tooltip spanning its item's centre column, in one of three places:
 - **pushed**: its bottom at the screen's bottom edge and its top above the item's bottom, when it
   fits neither below nor above (belts, gloves and tall items low in the stash).
 
-For each place in turn, five rows 10 px inside the tooltip's near side hold no text, so against
-the reference they show darkened art where a tooltip lies. Where some does around the item's
-centre column, a walk outward 48 px at a time stops at the first stretch where unchanged art
-outweighs darkened; art the reference cannot compare is walked over. The window is those columns
+For each place in turn, the 21 rows out from the item's edge are probed against the reference.
+The tooltip's near side lies among them, and the rows inside that side hold no text. A row
+counts when it reads darkened around the item's centre column. Over stash cells holding items,
+only the cell borders give evidence, so a single row can carry it. A walk outward 48 px at a
+time along the counted rows stops at the first stretch where unchanged art outweighs darkened
+three to one. Art the reference cannot compare is walked over, and matches it by chance in a few
+pixels. The window is those columns
 plus 64 px, over the rows on the tooltip's side of the item (every row for a pushed one). The
 framed search runs over the window's rows at full width, since a framed tooltip's darkening can
 fall short of its frame, and the frameless search inside the window. Screen-edge tests use the
