@@ -50,11 +50,17 @@ PLACED = {
     "shot-49": "Herald of Zakarum, left hand I",
     # Pushed against the screen's right edge, its left side over equipped items' art.
     "shot-50": "Harpoonist's Grand Charm of Shock, inventory 7,0",
+    # Tooltips over red cells of items the character cannot use, below and above the item.
+    "shot-52": "Superior Mage Plate, stash personal 4,0",
+    "shot-53": "Superior Dusk Shroud, stash personal 4,3",
+    "shot-55": "Doom Fist, stash personal 8,3",
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}
-# Samples of another character, with no sheet open to name it: shot-33 wears nothing.
-OTHER = {"shot-33": "TEST"}
+# Samples of other characters, with no sheet open to name them: shot-33 wears nothing; SOCKETS
+# (shots 52-54) is a level-1 character with a stash of socketed bases.
+OTHER = {"shot-33": "TEST", "shot-52": "SOCKETS", "shot-53": "SOCKETS", "shot-54": "SOCKETS",
+         "shot-55": "KELTHANA"}
 
 
 def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
@@ -149,6 +155,26 @@ def test_an_empty_equipment_slot_is_seen_empty(samples, tmp_path):
     worn.empty.discard("left hand I")
     assert loop._unseen_bare(rgb, key)
     store.close()
+
+
+def test_a_swapped_in_weapon_set_is_seen_empty(samples, tmp_path):
+    """SOCKETS holds nothing in either weapon set. Shots 52 and 53 show set II; shot 54, after the
+    swap, shows set I with nothing hovered and no stash cell changed."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    loop.character = "SOCKETS"
+    hands = {"right hand I", "left hand I", "right hand II", "left hand II"}
+    worn = None
+    for shot in ("shot-52", "shot-53", "shot-54"):
+        loop.frame(np.asarray(Image.open(samples / "screens" / f"{shot}.png").convert("RGB")))
+        worn = loop.tabs[("Acct", "Online SC", "SOCKETS", "equipped", "")]
+        if shot != "shot-54":
+            assert hands & worn.empty == {"right hand II", "left hand II"}
+    store.close()
+    assert hands <= worn.empty
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
