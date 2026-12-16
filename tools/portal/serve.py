@@ -1,9 +1,11 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
 project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), and the
-capture route, which sets the realm and answers the capture loop's status file."""
+capture route, which starts and stops the capture loop, sets the realm and answers the loop's
+status file."""
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -44,21 +46,76 @@ def chat(handler, body):
     return {"answer": run.stdout.strip()}, "chat: answered"
 
 
+STATUS = ROOT / "deckard_status.json"
+RUN = ROOT / "deckard_capture.json"    # the process the Start button began
+LOG = ROOT / "deckard_capture.log"
+
+
+def _running() -> int | None:
+    """The process id of the capture loop the Start button began, while that process still runs."""
+    try:
+        run = json.loads(RUN.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    if process.proc_start(run["pid"]) != run["start"]:
+        RUN.unlink(missing_ok=True)
+        return None
+    return run["pid"]
+
+
+def _loop_pid() -> int | None:
+    """The process id a running capture loop wrote into its status file, however it was started."""
+    try:
+        pid = json.loads(STATUS.read_text(encoding="utf-8")).get("pid")
+    except FileNotFoundError:
+        return None
+    return pid if process.pid_alive(pid) else None
+
+
+def _start() -> str | None:
+    if _running() or _loop_pid():
+        return "Capture is already running."
+    with LOG.open("w", encoding="utf-8") as log:
+        proc = process.start_detached(["uv", "run", "--project", str(ROOT), "deckard-capture"],
+                                      cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log,
+                                      stderr=log)
+    RUN.write_text(json.dumps({"pid": proc.pid, "start": process.proc_start(proc.pid)}),
+                   encoding="utf-8")
+    return None
+
+
+def _stop() -> str | None:
+    pid = _running()
+    if not pid:
+        return "Capture was not started from this page."
+    process.kill_tree(pid)
+    RUN.unlink(missing_ok=True)
+    STATUS.unlink(missing_ok=True)
+    return None
+
+
 def capture(handler, body):
-    """Sets the realm when `realm` is given, and answers the capture loop's status file."""
+    """Starts or stops the capture loop on `action`, sets the realm when `realm` is given, and
+    answers the capture loop's status file with whether this page's loop runs."""
+    action = body.get("action")
+    if action in ("start", "stop"):
+        error = _start() if action == "start" else _stop()
+        if error:
+            return {"error": error}, f"capture: {action} refused"
     if "realm" in body:
         realm = str(body["realm"]).strip()
         if not realm:
             return {"error": "Name the realm."}, "capture: empty realm"
         (ROOT / "deckard_realm.txt").write_text(realm + "\n", encoding="utf-8")
-    status = ROOT / "deckard_status.json"
     try:
-        reply = json.loads(status.read_text(encoding="utf-8"))
+        reply = json.loads(STATUS.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        reply = {"armed": False, "tabs": [], "message": "Capture is not running: start it with "
-                 "uv run deckard-capture."}
+        reply = {"armed": False, "tabs": []}
     realm = ROOT / "deckard_realm.txt"
     reply["realm"] = realm.read_text(encoding="utf-8").strip() if realm.exists() else None
+    reply["running"] = "page" if _running() else "elsewhere" if _loop_pid() else None
+    if action in ("start", "stop"):
+        return reply, f"capture: {action}"
     return reply, "capture: realm set" if "realm" in body else "capture: status"
 
 

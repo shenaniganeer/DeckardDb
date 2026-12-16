@@ -32,7 +32,8 @@
 <body>
 <h1>Capture</h1>
 <dl class="facts">
-  <dt>Capture</dt><dd id="armed">…</dd>
+  <dt>Capture</dt><dd><span id="armed">…</span>
+      <button id="run" hidden></button></dd>
   <dt>Character</dt><dd id="character">…</dd>
   <dt>Realm</dt>
   <dd><form id="f"><input id="realm" placeholder="Online softcore ladder" required>
@@ -63,7 +64,12 @@ function title(t) {
 }
 
 function show(s) {
-  $("armed").textContent = s.armed ? "On" : "Off (press the capture key in the game)";
+  $("armed").textContent = !s.running ? "Not running"
+    : (s.armed ? "On" : "Off (press the capture key in the game)")
+      + (s.running === "elsewhere" ? ", started outside this page" : "");
+  $("run").hidden = s.running === "elsewhere";
+  $("run").textContent = s.running ? "Stop" : "Start";
+  $("run").title = s.running ? "End the capture program" : "Start the capture program";
   $("character").textContent = s.character || "Not known: open the character sheet";
   if (!typing) $("realm").value = s.realm || "";
   $("last").textContent = s.last || "Nothing yet";
@@ -102,6 +108,12 @@ async function poll() {
   }
   setTimeout(poll, 2000);
 }
+
+$("run").addEventListener("click", async () => {
+  $("run").disabled = true;
+  try { show(await post({action: $("run").textContent === "Stop" ? "stop" : "start"})); }
+  finally { $("run").disabled = false; }
+});
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();

@@ -11,6 +11,7 @@ realm in `deckard_realm.txt`, which it reads.
 """
 
 import json
+import os
 import sys
 import time
 import tomllib
@@ -153,6 +154,7 @@ class Loop:
         self.page: int | None = None
         self.tabs: dict[tuple, Tab | Fixed] = {}
         self.armed = False
+        self.pid: int | None = os.getpid()      # None once the loop has stopped
         self.message = ""
         self.last = ""
 
@@ -275,7 +277,7 @@ class Loop:
             else:
                 row["unseen"] = [n for n in self.slots[name] if n not in tab.seen]
             tabs.append(row)
-        return {"armed": self.armed, "character": self.character, "realm": self.realm(),
+        return {"pid": self.pid, "armed": self.armed, "character": self.character, "realm": self.realm(),
                 "message": self.message, "last": self.last, "tabs": tabs,
                 "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
 
@@ -352,6 +354,7 @@ def main(argv=None) -> int:
         pass
     finally:
         loop.armed = False
+        loop.pid = None
         loop.write_status()
         store.close()
     return 0

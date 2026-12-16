@@ -1,6 +1,8 @@
 # The capture loop
 
-`uv run deckard-capture` runs the loop in `src/deckard/capture.py`. The capture key (settings.toml)
+`uv run deckard-capture`, or Start on the portal's Capture page, runs the loop in
+`src/deckard/capture.py`. Stop on that page ends only a loop the page started; the loop writes its
+process id into the status file, so the page can tell that a loop started elsewhere is running. The capture key (settings.toml)
 arms and disarms it. While armed it grabs the D2R window each tick. It reads a frame once two
 grabs in a row match (the image is still), a panel is open, and the frame differs from the last
 one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
