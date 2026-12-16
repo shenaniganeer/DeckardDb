@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -72,8 +72,24 @@ def _classes(rgb: np.ndarray, l, t, r, b, palette: dict) -> np.ndarray:
     return np.pad(cls, ((0, TEXT_BOTTOM), (0, 0)), constant_values=-1)
 
 
+def _divided(rgb: np.ndarray, tip: Tooltip) -> Tooltip:
+    """The tooltip with its hint divider placed, for a box found with none whose height is lines
+    plus both feet: the most trailing lines, on the hint pitch, whose ink is mostly hint grey."""
+    bands = (tip.bottom - tip.top) // PITCH
+    cls = _classes(rgb, tip.left, tip.top, tip.right, tip.bottom, {**TEXT, **HINT})
+    hint = len(TEXT)
+    for n in range(bands - 1, 0, -1):
+        at = (bands - n) * PITCH + BODY_FOOT[1]
+        ink = [cls[at + j * PITCH + TEXT_TOP:at + j * PITCH + TEXT_BOTTOM] for j in range(n)]
+        if all((w == hint).sum() > (w >= 0).sum() / 2 for w in ink):
+            return replace(tip, body_bottom=tip.top + at)
+    raise ValueError(f"tooltip {tip} fits body and hint lines, but no trailing line is hints")
+
+
 def _windows(rgb: np.ndarray, tip: Tooltip):
     """(body windows, hint windows): each a (palette names, class window) pair per line."""
+    if tip.body_bottom == tip.bottom and (tip.bottom - tip.top) % PITCH == 2 * BODY_FOOT[1]:
+        tip = _divided(rgb, tip)
     body_h = tip.body_bottom - tip.top
     if body_h % PITCH not in BODY_FOOT:
         raise ValueError(f"tooltip {tip} body height {body_h} is not lines of {PITCH} px plus "

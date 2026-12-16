@@ -20,6 +20,12 @@ an item put into empty cells. Icons are needed only for an item that replaces an
 cells, or that moves into cells another item has just left. Two items with the same art (two of
 one unique) stay indistinguishable without a hover.
 
+The user asked again (2026-12-16) for changes found by differences in art where the cell pattern
+stays the same: a full inventory or stash page reorganized, or one item swapped for a different
+one of the same shape. Today the loop notices only cells that change between empty and occupied
+(records/decisions.md, "A changed cell is seen with nothing hovered"), so either case keeps the
+old reads until each item is hovered again.
+
 ## Cost
 
 TODO: what this breaks or wastes.

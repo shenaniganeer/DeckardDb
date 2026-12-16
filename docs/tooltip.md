@@ -82,7 +82,9 @@ as I, and drops whole numbers.
   for grey (150, 150, 150), which art often matches.
 - **Lines.** Body lines lie on a 36 px pitch from the box top, with ink in rows 16-35 of each band.
   The body ends 16 px below its last band at the hint divider, or 15 px at the frame. Hints lie on
-  the same pitch from the divider. A box that does not fit this layout raises.
+  the same pitch from the divider. A frameless box is found with no divider; when its height is
+  lines plus both feet (32 px), the divider is placed above the most trailing lines, on the hint
+  pitch, whose ink is mostly hint grey. A box that does not fit this layout raises.
 
 ## Matching
 
