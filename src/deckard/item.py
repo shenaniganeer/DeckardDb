@@ -98,12 +98,13 @@ def _versions(code: str) -> frozenset[str]:
 
 @cache
 def _quests() -> dict[str, str]:
-    """Quest items (d2data `quest` set) by normalized display name: code."""
+    """Quest items by normalized display name: code. A base row d2data flags `quest`, or flags
+    `unique` with no uniqueitems entry of its name (Standard of Heroes; records/decisions.md)."""
     out: dict[str, str] = {}
     for t in ("weapons", "armor", "misc"):
         for row in tables.table(t).values():
-            if row.get("quest"):
-                name = _norm(_name(row.get("namestr") or row["code"]))
+            name = _norm(_name(row.get("namestr") or row["code"]))
+            if row.get("quest") or (row.get("unique") and name not in _uniques()):
                 if name in out:
                     raise ValueError(f"two quest items display as {name!r}")
                 out[name] = row["code"]

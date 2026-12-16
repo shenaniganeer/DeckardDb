@@ -145,7 +145,7 @@ The name line's colour gives the rarity:
 | Name colour | Rarity | Lines read |
 |---|---|---|
 | gold, third line the quoted runes | runeword | name, grey base, runes |
-| gold, naming a base item d2data flags `quest` (Horadric Cube) | quest | name |
+| gold, naming a base item d2data flags `quest` (Horadric Cube), or flags `unique` with no unique entry of its name (Standard of Heroes) | quest | name |
 | gold | unique | name, gold base |
 | green | set | name, green base |
 | yellow | rare | name pair, yellow base |
