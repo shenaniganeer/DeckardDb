@@ -10,6 +10,7 @@ import io
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -67,7 +68,10 @@ async def _ocr(img: Image.Image) -> str:
 def _text(rgb: np.ndarray, box) -> str:
     l, t, r, b = box
     img = Image.fromarray(rgb[t:b, l:r]).resize(((r - l) * SCALE, (b - t) * SCALE), Image.LANCZOS)
-    return asyncio.run(_ocr(img)).strip()
+    # On a thread of its own: dxcam makes the calling thread a single-threaded COM apartment, in
+    # which awaiting a WinRT call never returns.
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, _ocr(img)).result().strip()
 
 
 def read(rgb: np.ndarray) -> Character:
