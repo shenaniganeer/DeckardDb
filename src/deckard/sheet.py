@@ -22,7 +22,7 @@ from deckard.tables import DATA
 
 # Boxes in a 2560x1440 frame with the character sheet open.
 NAME = (220, 240, 880, 290)
-LEVEL = (220, 300, 880, 340)
+LEVEL = (220, 300, 500, 340)     # the experience figures to its right reach x 525 at level 91
 SCALE = 2          # Windows' OCR misreads the class at 1x on the samples, and reads both at 2x
 # The game's font draws 1 like a capital I and 0 as a slashed zero.
 DIGITS = str.maketrans({"I": "1", "Ø": "0"})
