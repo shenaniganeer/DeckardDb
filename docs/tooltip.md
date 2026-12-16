@@ -27,6 +27,11 @@ A tooltip scales the brightness of everything under it by 0.47 in every channel,
 3. **Bottom on a slot border.** A tooltip's bottom usually lies on the hovered item's slot
    border, where the panel art changes at the same line and adjacent pixels say nothing. A bottom
    side passes on the reference strips alone when both strips hold enough comparable art.
+   **A side on the panel's dark border or over the game world** (a tooltip pushed against the
+   screen edge) has too few usable adjacent pixels, and the moving world outside it matches the
+   reference only in part. When the opposite side passes on its edges within 4 px of the
+   screen's edge, the far side passes where the darkened share of comparable art is high just
+   inside and low just outside. Anywhere else this test admits slot borders as sides.
 4. **Placement.** Each side moves, by a few pixels at most, to the last darkened line in the
    reference comparison. The box is the outermost darkened pixel on each side.
 
