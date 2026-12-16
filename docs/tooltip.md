@@ -144,15 +144,19 @@ The name line's colour gives the rarity:
 
 | Name colour | Rarity | Lines read |
 |---|---|---|
-| gold, third line the quoted runes | runeword | name, grey base, runes |
+| any, a red "Unidentified" line | the colour's rarity, unidentified | base (records/decisions.md, "An unidentified item is known by its base and rarity") |
+| gold, third line the quoted runes, name a runeword's | runeword | name, grey base, runes |
 | gold, naming a base item d2data flags `quest` (Horadric Cube), or flags `unique` with no unique entry of its name (Standard of Heroes) | quest | name |
-| gold | unique | name, gold base |
+| gold | unique | name, gold base; quoted runes on the third line when runes fill its sockets |
 | green | set | name, green base |
 | yellow | rare | name pair, yellow base |
 | orange, second line orange | crafted | name pair, orange base |
 | blue | magic | prefix, base and suffix in one line |
 | white, grey or orange (runes) | superior when the name starts "Superior", else normal | name |
 
+- A unique with runes in its sockets shows them quoted on its third line, as a runeword does
+  (Heaven's Light with a Shael); the runes' props join the entry's, since the tooltip sums a
+  stat both give into one line.
 - A unique or set name is the display string of the entry's `index`, which is a string key; the
   entry kept is the one whose base displays as the base line ("Aldur's Rhythm" is keyed
   "Aldur's Gauntlet"). The base code is the entry's, so a Renewed sunder charm, which shows
