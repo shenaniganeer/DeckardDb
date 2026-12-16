@@ -18,6 +18,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# dxcam converts each grab's colours on OpenMP threads, which by default spin between grabs: at
+# four grabs a second they never sleep and take ~4 cores. Passive threads sleep (grab ~2.5 ms
+# either way). OpenMP reads this when its runtime loads, before dxcam is imported in run().
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 

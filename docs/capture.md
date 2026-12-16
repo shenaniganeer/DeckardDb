@@ -4,7 +4,10 @@
 `src/deckard/capture.py`. Stop on that page ends only a loop the page started; the loop writes its
 process id into the status file, so the page can tell that a loop started elsewhere is running. The capture key (settings.toml)
 arms and disarms it. While armed it grabs the D2R window each tick through DXGI desktop
-duplication (dxcam), which reads the primary monitor only. It reads a frame once two grabs in a
+duplication (dxcam), which reads the primary monitor only. dxcam converts a grab's colours on
+OpenMP threads, whose default is to spin between grabs; at the loop's tick they never sleep and
+take several cores, so the loop sets `OMP_WAIT_POLICY=PASSIVE` before dxcam loads. It reads a
+frame once two grabs in a
 row match over the open panels (the image is still), a panel is open, and the frame differs from
 the last one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
 sample screenshots. Rulings: [records/decisions.md](../records/decisions.md).
