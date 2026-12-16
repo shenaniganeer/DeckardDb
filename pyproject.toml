@@ -16,6 +16,7 @@ deckard-snap = "deckard.snap:main"
 deckard-glyphs = "deckard.parser:main"
 deckard-tables = "deckard.tables:main"
 deckard-ask = "deckard.chat:main"
+deckard-panels = "deckard.panels:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
