@@ -74,11 +74,19 @@ creates for it.
 
 Game conversations and queries run on Gemini; development runs in Claude.
 
-## The chat uses the Gemini app's default model, through the latest Flash alias (2026-12-15, User)
+## The chat uses the newest Gemini Flash model the key offers (2026-12-15, User)
 
-The user asked for whatever gemini.google.com gives by default, which is a Flash model; the
-API's `gemini-flash-latest` alias follows each new Flash release. The model name is in
-`settings.toml`.
+The user asked for whatever gemini.google.com gives by default, which is a Flash model. The API
+does not serve the `gemini-flash-latest` alias to the user's key, so the chat picks the
+highest-numbered plain Flash model from the key's model list each time it asks; Lite, image and
+preview models are left out. `settings.toml` can name a fixed model instead.
+
+## The character sheet is read with Windows' built-in text recognition (2026-12-15, User)
+
+The sheet's name and level line use fonts the tooltip glyph reader does not know. Windows' own
+OCR reads both sample characters' name, level and class at 2x scale with nothing to install; the
+class must be one of the game's class names. It is not used for tooltips: on the sample tooltips
+it read 34% of lines exactly, against every line for the glyph reader.
 
 ## The state file writes rolls in the game's own wording (2026-12-15, User)
 

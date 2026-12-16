@@ -9,6 +9,13 @@ dependencies = [
     "numpy>=2",
     "pillow>=11",
     "pynput>=1.7",
+    "winrt-runtime>=4.2.1",
+    "winrt-windows-foundation>=4!10.0.28000.3231",
+    "winrt-windows-foundation-collections>=4!10.0.28000.3231",
+    "winrt-windows-globalization>=4!10.0.28000.3231",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.3231",
+    "winrt-windows-media-ocr>=4!10.0.28000.3231",
+    "winrt-windows-storage-streams>=4!10.0.28000.3231",
 ]
 
 [project.scripts]
@@ -17,6 +24,7 @@ deckard-glyphs = "deckard.parser:main"
 deckard-tables = "deckard.tables:main"
 deckard-ask = "deckard.chat:main"
 deckard-panels = "deckard.panels:main"
+deckard-sheet = "deckard.sheet:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

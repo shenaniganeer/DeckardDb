@@ -6,6 +6,7 @@ with the key from `.env` in GEMINI_API_KEY.
 """
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -19,10 +20,27 @@ def contents(question: str, state: str) -> str:
     return f"State file:\n\n{state}\n\nQuestion: {question}"
 
 
+NEWEST = "newest"     # settings.toml value: the newest Gemini Flash model the key offers
+_FLASH = re.compile(r"models/gemini-(\d+(?:\.\d+)*)-flash")
+
+
+def newest_flash(names: list[str]) -> str:
+    """The highest-numbered plain Flash model among the API's model names; Lite, image and
+    preview models are other products."""
+    found = {tuple(map(int, m[1].split("."))): n.removeprefix("models/")
+             for n in names if (m := _FLASH.fullmatch(n))}
+    if not found:
+        raise RuntimeError(f"no Gemini Flash model among the {len(names)} models the key offers")
+    return found[max(found)]
+
+
 def ask(question: str, state: str, model: str, key: str) -> str:
     from google import genai
     from google.genai import types
     client = genai.Client(api_key=key)
+    if model == NEWEST:
+        model = newest_flash([m.name for m in client.models.list()
+                              if "generateContent" in (m.supported_actions or [])])
     reply = client.models.generate_content(
         model=model, contents=contents(question, state),
         config=types.GenerateContentConfig(system_instruction=PROMPT.read_text(encoding="utf-8")))
