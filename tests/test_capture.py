@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from deckard import capture, item, tooltip
-from deckard.store import Store
+from deckard.store import Place, Store
 
 # Where the loop files each sample's hovered item, checked against the screenshots. Shot 38 (the
 # character sheet) is read first, so every item belongs to its character.
@@ -51,6 +51,8 @@ PLACED = {
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}
+# Samples of another character, with no sheet open to name it: shot-33 wears nothing.
+OTHER = {"shot-33": "TEST"}
 
 
 def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
@@ -62,7 +64,9 @@ def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
     placed, unpaged = {}, set()
     for name in ["shot-38"] + sorted(p.stem for p in (samples / "screens").glob("shot-*.png")):
         loop.last = ""
+        played, loop.character = loop.character, OTHER.get(name, loop.character)
         loop.frame(np.asarray(Image.open(samples / "screens" / f"{name}.png").convert("RGB")))
+        loop.character = played if name in OTHER else loop.character
         if loop.last:
             placed[name] = loop.last
         if loop.message.startswith("Turn a shared stash page"):
@@ -115,6 +119,28 @@ def test_a_tab_is_seen_before_any_item_is_hovered(samples, tmp_path):
     loop.frame(shared)
     store.close()
     assert loop.character == "KELTHANA"
+
+
+def test_an_empty_equipment_slot_is_seen_empty(samples, tmp_path):
+    """shot-33's inventory shows every slot but the right hand empty: a slot's stored item drops
+    out."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    loop.character = "TEST"
+    key = ("Acct", "Online SC", "TEST", "equipped", "")
+    cap = {"name": "Biggin's Bonnet", "base": "Cap", "code": "cap", "rarity": "unique",
+           "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+    store.put(Place(*key, "helm"), cap)
+    loop.tabs[key] = capture.Worn({"helm": cap})
+    loop.frame(np.asarray(Image.open(samples / "screens" / "shot-33.png").convert("RGB")))
+    worn = loop.tabs[(*key[:2], loop.character, "equipped", "")]
+    assert worn.empty == {*capture.load_layout()[1]} - {"right hand", "left hand"} | {"left hand I"}
+    assert not worn.items
+    assert key not in store.tabs()
+    store.close()
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
