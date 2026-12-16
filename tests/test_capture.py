@@ -120,6 +120,35 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     store.close()
 
 
+def test_a_part_read_tab_survives_a_restart(tmp_path):
+    def start():
+        return capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")
+
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    key = ("Acct", "Online SC", "", "stash", "shared 2")
+    ring = {"name": "Raven Frost", "base": "Ring", "code": "rin", "rarity": "unique",
+            "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+    store.replace_tab(*key, {"5,5": ({**ring, "name": "Nagelring"}, 1)})   # an earlier full read
+    loop = start()
+    grid = loop.grids["stash"]
+    tab = loop.tabs[key]
+    tab.observe({(0, 0): "o", (1, 0): "o", (5, 5): "e"})                  # Nagelring taken out
+    store.put(capture.Place(*key, tab.read({(0, 0)}, ring)), ring)
+    loop._flush(key, grid)
+    again = start()
+    tab = again.tabs[key]
+    assert set(tab.items) == {"0,0"} and tab.cells[(1, 0)] == "o"
+    assert tab.unread(grid) == [(1, 0)] + [(c, r) for r in range(grid.rows)
+                                           for c in range(grid.columns)
+                                           if (c, r) not in tab.cells]
+    tab.observe({(c, r): "e" for r in range(grid.rows) for c in range(grid.columns)
+                 if (c, r) not in tab.cells})
+    tab.read({(1, 0)}, {**ring, "name": "Dwarf Star"})
+    again._flush(key, grid)
+    assert set(store.tabs()[key]) == {"0,0", "1,0"} and not store.progress()
+    store.close()
+
+
 def test_the_active_weapon_set_is_the_lit_tab(samples):
     _, _, sets = capture.load_layout()
     clear = lambda box: False

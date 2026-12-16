@@ -72,7 +72,7 @@ async function post(body) {
 
 function title(t) {
   const where = t.container === "stash" ? "Stash, " + t.tab : t.container[0].toUpperCase() + t.container.slice(1);
-  return where + (t.character ? " (" + t.character + ")" : "") + (t.stored ? ", saved" : "");
+  return where + (t.character ? " (" + t.character + ")" : "") + (t.grid && t.grid.join("").includes("u") ? ", part read" : t.stored ? ", saved" : "");
 }
 
 // The equipment as on the game's inventory panel, from each slot's box on the 2560x1440 screen.

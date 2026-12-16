@@ -24,6 +24,16 @@ CREATE TABLE IF NOT EXISTS item (
     quantity  INTEGER NOT NULL, -- stack count in the Gems, Materials and Runes tabs, else 1
     record    TEXT NOT NULL,    -- the item record (deckard.item.build) as JSON
     PRIMARY KEY (account, realm, character, container, tab, cell)
+);
+CREATE TABLE IF NOT EXISTS progress (   -- a grid tab whose occupied cells are not all read yet
+    account   TEXT NOT NULL,
+    realm     TEXT NOT NULL,
+    character TEXT NOT NULL,
+    container TEXT NOT NULL,
+    tab       TEXT NOT NULL,
+    cells     TEXT NOT NULL,    -- JSON {'column,row': latest state, e empty or o occupied}
+    read      TEXT NOT NULL,    -- JSON list of the item cells read in this pass
+    PRIMARY KEY (account, realm, character, container, tab)
 )
 """
 _COLUMNS = ("account", "realm", "character", "container", "tab", "cell", "name", "base", "rarity", "flags",
@@ -44,7 +54,7 @@ class Store:
     def __init__(self, db: Path = DB, state: Path = STATE):
         self.state = state
         self.con = sqlite3.connect(db)
-        self.con.execute(_SCHEMA)
+        self.con.executescript(_SCHEMA)
         columns = [r[1] for r in self.con.execute("PRAGMA table_info(item)")]
         if "account" not in columns:
             self.con.close()
@@ -62,15 +72,28 @@ class Store:
     def replace_tab(self, account: str, realm: str, character: str, container: str, tab: str,
                     items: dict[str, tuple[dict, int]]):
         """Replaces a fully read tab's items with what was read, by cell: (record, quantity).
-        Items no longer there drop out."""
+        Items no longer there drop out, and so does the tab's progress."""
+        key = (account, realm, character, container, tab)
         with self.con:
-            self.con.execute("DELETE FROM item WHERE account=? AND realm=? AND character=? "
-                             "AND container=? AND tab=?",
-                             (account, realm, character, container, tab))
+            for table in ("item", "progress"):
+                self.con.execute(f"DELETE FROM {table} WHERE account=? AND realm=? AND "
+                                 "character=? AND container=? AND tab=?", key)
             for cell, (record, quantity) in items.items():
                 self._insert(Place(account, realm, character, container, tab, cell), record,
                              quantity)
         self.write_state()
+
+    def save_progress(self, key: tuple, cells: dict[str, str], read: list[str]):
+        """Records how far an unfinished grid tab has been read: each cell's latest state and the
+        cells of the items read so far, whose records `put` has stored."""
+        with self.con:
+            self.con.execute("INSERT OR REPLACE INTO progress VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             (*key, json.dumps(cells), json.dumps(read)))
+
+    def progress(self) -> dict[tuple, tuple[dict[str, str], list[str]]]:
+        """Every unfinished tab's progress, by (account, realm, character, container, tab)."""
+        return {tuple(key): (json.loads(cells), json.loads(read)) for *key, cells, read in
+                self.con.execute("SELECT * FROM progress")}
 
     def tabs(self) -> dict[tuple, dict[str, tuple[dict, int]]]:
         """Every stored item, by (account, realm, character, container, tab), then by cell:

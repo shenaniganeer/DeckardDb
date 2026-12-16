@@ -217,3 +217,11 @@ The item tables hold eight Rainbow Facets with the same name and Jewel base; the
 and by casting their skill on death or on level-up. The entry kept is the one whose props explain
 every stat line on the tooltip, the cast skill and its trigger included; when none or several do,
 the read fails loudly. The user confirmed the Facets are separated by element.
+
+## A part-read tab's reads survive a restart of capture (2026-12-16, User)
+
+Each item is stored in its cell as soon as it is read, and an unfinished grid tab's progress is
+restored when capture starts, so after a Stop and Start only the items still unread need hovering.
+The full replace once every occupied cell is read still drops items no longer there; until then
+the store can hold an item from an earlier read in a cell not yet re-checked, and the Capture page
+shows the tab as part read.

@@ -55,11 +55,16 @@ For each grid tab, the loop keeps each cell's latest state and the items read so
 the cells it covers. Cells under a tooltip are left out of that map, since text over them makes
 empty cells look full. An item whose cells later show empty was moved, and drops out. Once every
 cell holding an item has been read, `Store.replace_tab` replaces the stored tab; equipment is
-stored as each slot is read. The status file shows the cells not yet read.
+stored as each slot is read. Each grid item is also stored in its cell as soon as it is read, and
+until the tab is complete its progress (each cell's state and the items read this pass) is saved
+in the store's `progress` table; the full replace clears it. The status file shows the cells not
+yet read, and the Capture page labels such a tab "part read".
 
 At start the loop begins each stored tab as read (`Loop.seed`): a tab is stored only once every cell
 or slot has been seen, so its items' cells are read, every other cell was empty, and a count slot
-not stored held none. Stored equipment starts as read too.
+not stored held none. A tab with saved progress starts where it left off instead: only the items
+read in that pass count as read, since a stored item from an earlier pass may have moved. Stored
+equipment starts as read too.
 
 Every item is stored under the account and realm set on the Capture page; the loop reads nothing
 until both are set. Shared stash items belong to the account under tab `shared 1` to `shared 5`. The page comes from
