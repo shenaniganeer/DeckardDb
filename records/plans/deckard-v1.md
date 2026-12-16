@@ -19,7 +19,7 @@ and characters, and answers game questions through Gemini on a portal page.
   stored. A line matching no table entry goes to a review list with its screenshot.
 - **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item,
   quantity). The stash has Gems, Materials and Runes tabs whose cells hold stacks with a count.
-  `deckard_state.md` is generated from it: pipe-delimited lines in D2R shorthand, the context the
+  `deckard_state.md` is generated from it: pipe-delimited lines in the game's wording, the context the
   chat sends; never edited in place.
 - **Identity.** An item is the same item when its parsed text, realm, container and cell match.
 - **Chat.** A portal topic page posts to a server route that sends the question,
@@ -91,7 +91,12 @@ Status: blocked by step 1
 - Check: the character-sheet fixture parses to its name, class and level.
 
 ### 8. Gemini chat page in the portal
-Status: open
+Status: blocked by the user's Gemini API key in the main checkout's `.env` (`GEMINI_API_KEY=...`)
+
+- Built: the Chat page (`tools/portal/topics.py`, `tools/portal/chat.html`) and its route
+  (`tools/portal/serve.py`) run `deckard-ask` (`src/deckard/chat.py`) with the key from `.env`;
+  the model is in `settings.toml`, the system prompt in `src/deckard/data/chat_prompt.md`.
+  Checked through to Gemini refusing a dummy key.
 
 - Intent: topic module and entry script per `turbine run help extend-portal`; a POST route sends
   the question with the state file to Gemini.

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 760px;
+         color: #1d1d1f; background: #fafafa; }
+  @media (prefers-color-scheme: dark) { body { color: #e8e8ea; background: #18181a; }
+    textarea, .turn { background: #232326; color: inherit; border-color: #3a3a3e; } }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  #log { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+  .turn { border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; background: #fff;
+          white-space: pre-wrap; }
+  .q { font-weight: 600; }
+  .err { color: #b3261e; }
+  form { display: flex; gap: 8px; }
+  textarea { flex: 1; min-height: 60px; font: inherit; padding: 8px; border: 1px solid #ccc;
+             border-radius: 8px; }
+  button { font: inherit; padding: 0 18px; border-radius: 8px; border: 0; background: #3b5bdb;
+           color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<h1>Ask about your items</h1>
+<div id="log"></div>
+<form id="f">
+  <textarea id="q" placeholder="Which of my rings has the most magic find?" required></textarea>
+  <button id="send" title="Send the question with your item list to Gemini">Ask</button>
+</form>
+<script>
+const log = document.getElementById("log"), q = document.getElementById("q"),
+      send = document.getElementById("send");
+function add(text, cls) {
+  const d = document.createElement("div");
+  d.className = "turn " + cls; d.textContent = text; log.appendChild(d); return d;
+}
+document.getElementById("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const question = q.value.trim();
+  if (!question) return;
+  add(question, "q"); q.value = ""; send.disabled = true;
+  const wait = add("Asking Gemini…", "a");
+  try {
+    const r = await fetch("/api/chat", {method: "POST",
+      headers: {"Content-Type": "application/json", "@@HEADER@@": "1"},
+      body: JSON.stringify({question})});
+    const j = await r.json();
+    if (j.error) { wait.textContent = j.error; wait.classList.add("err"); }
+    else wait.textContent = j.answer;
+  } catch (err) {
+    wait.textContent = "The portal did not answer: " + err; wait.classList.add("err");
+  }
+  send.disabled = false; q.focus();
+});
+q.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send.click(); }
+});
+</script>
+</body>
+</html>

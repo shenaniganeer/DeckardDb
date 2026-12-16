@@ -41,8 +41,9 @@ One record per tooltip: `name` and `base` as game names, with the base's item co
 (unique, set, runeword, rare, crafted, magic, superior or normal); `ethereal`; `sockets`;
 `rolls`, each variable stat with its value, which for uniques, sets and runewords holds only
 stats whose table range has a different minimum and maximum, with that range, and for magic, rare
-and crafted items every stat line; and `review`, each line that matched no game string or whose
-number lies outside its range, with the reason. A record with review entries is still stored.
+and crafted items every stat line; and `review`, each line that matched no game string, that no
+table property of the item explains (a socketed gem's or jewel's stats), or whose number lies
+outside its range, with the reason. A record with review entries is still stored.
 Durability, current defense and requirements are not stored: they follow from the base and the
 rolls.
 
@@ -72,6 +73,17 @@ creates for it.
 ## Parsing is local and only chat questions go to Gemini (2026-12-15, User)
 
 Game conversations and queries run on Gemini; development runs in Claude.
+
+## The chat uses the Gemini app's default model, through the latest Flash alias (2026-12-15, User)
+
+The user asked for whatever gemini.google.com gives by default, which is a Flash model; the
+API's `gemini-flash-latest` alias follows each new Flash release. The model name is in
+`settings.toml`.
+
+## The state file writes rolls in the game's own wording (2026-12-15, User)
+
+Each item's roll lines appear as the tooltip prints them, not in trading shorthand, so Gemini
+reads them without a glossary.
 
 ## A stash tab's record is replaced when every occupied cell has been read (2026-12-15, User)
 

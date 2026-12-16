@@ -3,6 +3,10 @@
 [layout]
 kind = "plain"
 
+[portal]
+entry = "tools/portal/serve.py"
+topics = "tools/portal/topics.py"
+
 [closeout]
 gates = ["uv", "run", "pytest", "-q"]
 gates-json = false

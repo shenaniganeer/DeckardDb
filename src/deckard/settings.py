@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class Settings:
     window_title: str
     capture_key: str
+    chat_model: str
 
 
 def load(path: Path = ROOT / "settings.toml") -> Settings:
@@ -18,4 +19,5 @@ def load(path: Path = ROOT / "settings.toml") -> Settings:
     return Settings(
         window_title=data["game"]["window-title"],
         capture_key=data["keys"]["capture"],
+        chat_model=data["chat"]["model"],
     )
