@@ -158,6 +158,23 @@ def _trim(glyphs):
     return [g for w in words for g in w]
 
 
+def _context(glyphs):
+    """The game font draws I and 1 almost alike, so the word decides: a 1 among letters is I, an
+    I among digits is 1 (records/decisions.md)."""
+    out = []
+    for word in _words(glyphs):
+        for i, g in enumerate(word):
+            others = "".join(h[0] for j, h in enumerate(word) if j != i)
+            letters = any(c.isalpha() for c in others) and not any(c.isdigit() for c in others)
+            digits = any(c.isdigit() for c in others) and not any(c.isalpha() for c in others)
+            if g[0] == "1" and letters:
+                g = ("I", *g[1:])
+            elif g[0] == "I" and digits:
+                g = ("1", *g[1:])
+            out.append(g)
+    return out
+
+
 def _spans(glyphs) -> list[list[str]]:
     """[[text, colour]]; a word space joins the span before it."""
     out: list[list[str]] = []
@@ -177,8 +194,9 @@ def _spans(glyphs) -> list[list[str]]:
 def read(rgb: np.ndarray, tip: Tooltip, glyphs: list[Glyph]) -> dict:
     """{"lines": [[[text, colour], ...], ...], "hints": [text, ...]} for one tooltip."""
     body, hints = _windows(rgb, tip)
-    return {"lines": [_spans(_match(c, n, glyphs)) for n, c in body],
-            "hints": ["".join(s[0] for s in _spans(_match(c, n, glyphs))) for n, c in hints]}
+    return {"lines": [_spans(_context(_match(c, n, glyphs))) for n, c in body],
+            "hints": ["".join(s[0] for s in _spans(_context(_match(c, n, glyphs))))
+                      for n, c in hints]}
 
 
 # Learning the glyphs from checked transcripts.
