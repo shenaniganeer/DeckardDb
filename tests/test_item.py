@@ -49,6 +49,9 @@ IDENTITY = {
     "shot-48": ("Djinn Slayer", "7sm", "unique", False, 1),
     "shot-49": ("Herald of Zakarum", "pa9", "unique", False, 1),
     "shot-50": ("Harpoonist's Grand Charm of Shock", "cm3", "magic", False, 0),
+    "shot-52": ("Superior Mage Plate", "xtp", "superior", False, 3),
+    "shot-53": ("Superior Dusk Shroud", "uui", "superior", False, 4),
+    "shot-55": ("Doom Fist", "9ar", "rare", False, 0),
 }
 # The magic find of the gem in Arreat's Face's socket is no property of the unique.
 REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"]}
