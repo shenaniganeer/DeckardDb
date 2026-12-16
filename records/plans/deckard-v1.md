@@ -67,8 +67,11 @@ Status: done
 - Check: `uv run pytest tests/test_parser.py tests/test_item.py` passes on every sample tooltip.
 
 ### 5. Panel detection and the armed capture loop
-Status: blocked by step 1
+Status: open
 
+- Built: `src/deckard/panels.py` names the stash with its tab and shared page, the character
+  sheet and the inventory; `tests/test_panels.py` passes on every sample screen; method in
+  `docs/panels.md`. The shared stash's pages 4 and 5 and the Horadric Cube have no sample yet.
 - Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
   one grab.
 - Check: panel detection names the right panel on every fixture screenshot and none on a combat
