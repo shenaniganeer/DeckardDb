@@ -47,6 +47,7 @@ IDENTITY = {
     "shot-45": ("Immortal King's Detail", "zhb", "set", False, 0),
     "shot-46": ("Jewel of Fervor", "jew", "magic", False, 0),
     "shot-48": ("Djinn Slayer", "7sm", "unique", False, 1),
+    "shot-49": ("Herald of Zakarum", "pa9", "unique", False, 1),
 }
 # The magic find of the gem in Arreat's Face's socket is no property of the unique.
 REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"]}
