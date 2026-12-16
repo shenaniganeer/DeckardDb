@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 deckard-snap = "deckard.snap:main"
 deckard-glyphs = "deckard.parser:main"
+deckard-tables = "deckard.tables:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

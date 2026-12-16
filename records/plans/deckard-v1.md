@@ -9,13 +9,12 @@ and characters, and answers game questions through Gemini on a portal page.
 ## Design
 
 - **Runtime.** Python 3.11 or later, managed by `uv`; one process started by the user, which exits on quit.
-  Packages: `mss` (capture), `pynput` (toggle key, listen only), `winrt` Windows OCR bindings,
-  `google-genai` (chat). Nothing else runs in the background.
+  Packages: `mss` (capture), `pynput` (toggle key, listen only), `google-genai` (chat). Nothing else runs in the background.
 - **Capture loop.** While armed: sample anchor pixels of each panel per tick; on an open, still
-  panel grab the frame, crop the tooltip box, OCR it. Layout anchors are per resolution and UI
+  panel grab the frame, crop the tooltip box, read it. Layout anchors are per resolution and UI
   scale, in a data file. Every grab is the D2R window's client area only, located through the
   Win32 window API (`src/deckard/window.py`); the user runs two monitors.
-- **Parser.** OCR lines plus text colour → item record (name, base, rarity, eth, sockets, variable
+- **Parser.** Coloured lines → item record (name, base, rarity, eth, sockets, variable
   rolls). Fixed stats of uniques, sets and runewords come from the reference tables and are not
   stored. A line matching no table entry goes to a review list with its screenshot.
 - **Store.** SQLite is the source of truth (realm, character, container, tab, cell, item,
@@ -37,16 +36,14 @@ Status: open
   expected parse checked by the user. Crops come from the tooltip locator of step 4, not by hand.
 - Check: every sample image has an expected-parse file beside it.
 - Known: an `mss` grab of the user's D2R window at 2560x1440 returns the game image, not black.
-  A tooltip crop as WebP quality 90 is about a fifth of its PNG size and OCRs as well.
+  A tooltip crop as WebP quality 90 is about a fifth of its PNG size.
 - Blocked part: the character sheet sample waits on the user's throwaway character.
 
 ### 2. Choose the reference item tables
 Status: done
 
-- Ruled: blizzhackers/d2data at a pinned commit (`records/decisions.md`).
-- Known: Windows OCR reads a tooltip once pixels below a brightness cut are blanked (the tooltip is
-  semi-transparent and HUD text shows through); residual errors are the font's "o" and split "m",
-  fixed by matching stat wording, and digits, which the parser checks against each stat's range.
+- Ruled: blizzhackers/d2data at a pinned commit (`records/decisions.md`), vendored by
+  `src/deckard/tables.py`.
 
 ### 3. Scaffold the project and its test gate
 Status: done
