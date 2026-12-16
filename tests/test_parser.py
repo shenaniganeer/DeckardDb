@@ -67,6 +67,18 @@ def test_art_inside_a_word_keeps_the_text_it_covers():
     assert [(g[0], g[3]) for g in got] == [("n", "green"), ("'", "green"), ("s", "green")]
 
 
+def test_art_ending_a_line_inside_its_last_word_is_dropped():
+    # Black Hades (live frame): a white highlight of glove art reads as an apostrophe touching
+    # the s; it holds no gold ink and no other glyph of the line is white.
+    names = ["gold", "white"]
+    cls = np.full((4, 60), -1)
+    spans = [("H", 0, 8, 0), ("s", 30, 39, 0), ("'", 39, 42, 1)]
+    for _, x0, x1, c in spans:
+        cls[:, x0:x1] = c
+    got = parser._unart([(ch, x0, x1, names[c]) for ch, x0, x1, c in spans], cls, names)
+    assert "".join(g[0] for g in got) == "Hs"
+
+
 def test_glyphs_are_current(samples):
     """The committed glyph file is what the sample library teaches; rebuild with
     `uv run deckard-glyphs <samples>`."""
