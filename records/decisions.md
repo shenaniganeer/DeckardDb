@@ -73,3 +73,11 @@ The game draws a tooltip's frame inconsistently, and no setting controls it, so 
 is required. The frame finder stays the first check. The panel art is told apart from a tooltip
 edge by position, using a screenshot of each panel with no tooltip (`samples/references`). A
 tooltip the method cannot place is reported unlocated, never given a guessed box.
+
+## The parser reads a tooltip into coloured lines, and the item record is built from them (2026-12-15, User)
+
+Each tooltip line is a list of text spans, each with its colour (white, blue, gold, yellow, green,
+grey, red, orange), so a line can mix colours ("Defense: " white, "331" blue). Blank lines are kept
+as empty lines; the click hints below the divider are a separate list. Small-capital text is
+written lower case. Panel text showing through the tooltip is not a tooltip line. The expected
+transcripts in `samples/expected/transcripts.json` use this form.
