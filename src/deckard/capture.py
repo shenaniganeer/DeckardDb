@@ -510,7 +510,9 @@ class Loop:
     def _fixed(self, rgb, where, name, covered):
         key = (*where, "", "stash", name)
         tab = self.tabs.setdefault(key, Fixed())
-        tab.seen.update(counts.read(rgb, name, self.digits, covered, self.slots))
+        # The hover's green hides a slot's count, so a hovered slot is read once it is not.
+        hover = [box for box in self.slots[name].values() if _tint(rgb, box) == "h"]
+        tab.seen.update(counts.read(rgb, name, self.digits, [*covered, *hover], self.slots))
         if len(tab.seen) < len(self.slots[name]):
             return
         now = {n: (fixed_record(n), c) for n, c in tab.seen.items() if c}
