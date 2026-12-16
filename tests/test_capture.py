@@ -38,6 +38,7 @@ PLACED = {
     "shot-43": "Small Charm of Vita, inventory 5,0",
     "shot-44": "Sharp Grand Charm, inventory 7,0",
     "shot-45": "Immortal King's Detail, stash personal 6,7",
+    "shot-46": "Jewel of Fervor, stash shared 1 7,7",
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}
