@@ -16,15 +16,19 @@ on a 2560x1440 frame. Each cell is judged by a ring of pixels just inside it, be
 seldom reaches the edge:
 
 - **Hovered**: enough of the ring is the game's green hover tint. Art can fill most of a cell, so
-  a share of green pixels counts, not the median colour.
+  a share of green pixels counts, not the median colour. The tint is a dull green (green near 94,
+  less under a tooltip); green item art (skull helms, a painted shield) and set-item tooltip text
+  are bright, mostly 170-255, so a pixel brighter than `GREEN_MAX` is not tint. Counted as tint,
+  the skull helms beside a hovered item joined its cells into one block, and no tooltip was found
+  beside it.
 - **Empty**: most of the ring is near black.
 - **Holding an item**: anything else, blue or red tinted, or covered by art.
 
 An item covers the cells its base item's size gives (d2data `invwidth` x `invheight`). The loop
 places that rectangle where the cells' rings hold the most green, and its top-left cell keys the
 item (`column,row`); for equipment, the slot's name keys it. The green cells alone do not give the
-shape: item art and a tooltip break the tint inside the footprint, and green item art (a painted
-shield, a skull helm) or a set item's green tooltip text tints cells outside it. The tooltip darkens
+shape: item art and a tooltip break the tint inside the footprint, and the dimmer pixels of green
+item art or text can still add a little outside it. The tooltip darkens
 the cells under it, keeping their hue, so a hover under a tooltip still shows. Between grids and
 equipment slots, a hover clear of every tooltip wins over one under a tooltip.
 

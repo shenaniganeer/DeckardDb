@@ -37,6 +37,8 @@ STEP = 8             # every STEP-th pixel is compared for stillness
 EMPTY_MAX = 35       # every channel at most this: an empty cell's pixel
 DARK_SHARE = 0.6     # an empty cell's ring is at least this share empty pixels
 GREEN_MIN = 30       # a hover-tinted pixel's green is at least this
+GREEN_MAX = 100      # and at most this: the tint is a dull green, about (15, 94, 17); green item
+                     # art and set-item text run brighter, mostly 170-255
 TINT = 1.6           # and at least this many times its red and its blue
 GREEN_SHARE = 0.15   # a hovered cell's ring is at least this share tinted pixels
 UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
@@ -89,7 +91,7 @@ def _ring(rgb: np.ndarray, box) -> np.ndarray:
 def _green(ring: np.ndarray) -> float:
     """The share of the ring's pixels in the hover's green tint."""
     r, g, b = ring[:, 0], ring[:, 1], ring[:, 2]
-    return float(np.mean((g >= GREEN_MIN) & (g >= TINT * np.maximum(r, b))))
+    return float(np.mean((g >= GREEN_MIN) & (g <= GREEN_MAX) & (g >= TINT * np.maximum(r, b))))
 
 
 def _tint(rgb: np.ndarray, box) -> str:
