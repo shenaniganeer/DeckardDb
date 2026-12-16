@@ -119,6 +119,13 @@ def _base_name(code: str) -> str:
     raise ValueError(f"no base item has code {code!r}")
 
 
+def two_handed(code: str) -> bool:
+    """Whether the base always takes both hands. A sword a Barbarian may hold in one hand
+    (`1or2handed`) is not."""
+    row = tables.table("weapons").get(code)
+    return bool(row and row.get("2handed") and not row.get("1or2handed"))
+
+
 def size(code: str) -> tuple[int, int]:
     """(width, height) in inventory cells of the base item with this code."""
     for t in ("weapons", "armor", "misc"):

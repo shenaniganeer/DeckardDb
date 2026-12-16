@@ -123,8 +123,16 @@ function doll(slots) {
   return d;
 }
 
+let followed = null;        // the stash tab and page the game showed when last followed
 function show(s) {
   latest = s;
+  // The stash tile turns with the game's stash; a tab picked here holds until the game turns.
+  const now = JSON.stringify(s.shown || null);
+  if (s.shown && now !== followed) {
+    localStorage.setItem("stashTab", s.shown.tab);
+    if (s.shown.page) localStorage.setItem("stashPage", String(s.shown.page));
+  }
+  followed = now;
   $("armed").textContent = !s.running ? "Not running"
     : (s.armed ? "On" : "Off (press the capture key in the game)")
       + (s.running === "elsewhere" ? ", started outside this page" : "");
@@ -166,7 +174,7 @@ function show(s) {
 }
 
 // The stash as in the game: a row of tabs, and under Shared a row of its pages; one tab shows at a
-// time. The tab and page picked are kept in the browser.
+// time. The tab and page shown are kept in the browser.
 const STASH_TABS = ["personal", "shared", "gems", "materials", "runes"];
 const PAGES = ["1", "2", "3", "4", "5"];
 let latest = null;          // the status last shown, redrawn when a tab is picked
