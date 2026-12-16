@@ -239,3 +239,13 @@ restored when capture starts, so after a Stop and Start only the items still unr
 The full replace once every occupied cell is read still drops items no longer there; until then
 the store can hold an item from an earlier read in a cell not yet re-checked, and the Capture page
 shows the tab as part read.
+
+## An unidentified item is known by its base and rarity (2026-12-16, User)
+
+An unidentified item's tooltip names only its base, in its rarity's colour, with a red
+"Unidentified" line; its stats cannot be known until it is identified. It is stored with that
+base and rarity and flagged `unid`. A unique or set item takes the name of the one entry on its
+base (Mesh Boots in set green is Natalya's Soul); where several entries share the base, as among
+rings and amulets, the name stays empty and the entries are kept as candidates, shown as
+"unidentified <base>". The user confirmed that not every item can be told apart, jewellery in
+particular.

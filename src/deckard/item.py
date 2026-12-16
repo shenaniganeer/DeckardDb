@@ -242,11 +242,16 @@ def _gems() -> dict[str, dict]:
 
 def _rune_props(rw: dict, base: str) -> list[tuple[str, int, int]]:
     """The props the runeword's runes give in this base."""
+    return _socket_props([rw.get(f"Rune{i}") or "" for i in range(1, 7)], base)
+
+
+def _socket_props(runes: list[str], base: str) -> list[tuple[str, int, int]]:
+    """The props these rune codes give in this base."""
     slot = ("weaponMod" if base in tables.table("weapons")
             else "shieldMod" if _is_shield(base) else "helmMod")
     out = []
-    for i in range(1, 7):
-        rune = _gems().get(rw.get(f"Rune{i}") or "")
+    for code in runes:
+        rune = _gems().get(code)
         if rune:
             out += _cols(rune, slot + "{}Code", slot + "{}Param", slot + "{}Min",
                          slot + "{}Max", 3)
@@ -255,6 +260,24 @@ def _rune_props(rw: dict, base: str) -> list[tuple[str, int, int]]:
 
 def _runes_text(rw: dict) -> str:
     return "".join(_name(rw[f"Rune{i}"] + "L") for i in range(1, 7) if rw.get(f"Rune{i}"))
+
+
+@cache
+def _rune_names() -> dict[str, str]:
+    """Rune codes by normalized display name, as the quoted runes line writes them."""
+    return {_norm(_name(c + "L")): c for c in _gems() if c.startswith("r") and c[1:].isdigit()}
+
+
+def _runes_in(text: str) -> list[str]:
+    """The rune codes a quoted runes line names in order ("ShaelShael"), or ValueError."""
+    rest, out = _norm(text), []
+    while rest:
+        hit = [n for n in _rune_names() if rest.startswith(n)]
+        if len(hit) != 1:
+            raise ValueError(f"runes line {text!r} does not name runes")
+        out.append(_rune_names()[hit[0]])
+        rest = rest[len(hit[0]):]
+    return out
 
 
 def _hits(m: lines.Match, props: list[Prop], used: set[int]) -> list[Prop]:
@@ -328,11 +351,13 @@ def _one(rows: list[dict], what: str, name: str) -> dict:
 
 
 def _entry_tiers(entries: list[dict], stat_lines: list[str], what: str,
-                 name: str) -> list[list[Prop]]:
-    """The props of the unique or set entry the item is. Entries sharing a name and base are told
-    apart by which one's props explain every stat line (docs/tooltip.md, "Identifying the
-    item")."""
-    tiers = [[_expand(_cols(e, "prop{}", "par{}", "min{}", "max{}", 12))] for e in entries]
+                 name: str, socketed: list[tuple]) -> list[list[Prop]]:
+    """The props of the unique or set entry the item is, with those its socketed runes give in
+    the same tier, since the tooltip sums a stat both give into one line. Entries sharing a name
+    and base are told apart by which one's props explain every stat line (docs/tooltip.md,
+    "Identifying the item")."""
+    tiers = [[_expand(_cols(e, "prop{}", "par{}", "min{}", "max{}", 12) + socketed)]
+             for e in entries]
     if len(tiers) > 1:
         tiers = [t for t in tiers
                  if not any(r["reason"].startswith("matches no ")
@@ -362,6 +387,9 @@ def _magic_parts(name: str) -> tuple[str, list[str]]:
     raise ValueError(f"magic name {name!r} holds no base item name")
 
 
+_UNID = {"gold": "unique", "green": "set", "yellow": "rare", "blue": "magic", "orange": "crafted"}
+
+
 def build(tip_lines: list) -> dict:
     """The item record for a tooltip's lines, as the parser gives them."""
     first = tip_lines[0]
@@ -370,7 +398,25 @@ def build(tip_lines: list) -> dict:
     review: list[dict] = []
     head = 1
     tiers: list[list[Prop]] | None = None
-    if colour == "gold" and len(tip_lines) > 2 and _text(tip_lines[2]).startswith("'"):
+    # A gold item with runes in its sockets shows them quoted on its third line, runeword or not.
+    quoted = colour == "gold" and len(tip_lines) > 2 and _text(tip_lines[2]).startswith("'")
+    unid = any(_text(ln) == _name("ItemStats1b") for ln in tip_lines[1:] if ln)
+    candidates: list[str] = []
+    if unid:
+        # Named by its base alone: the rarity is the name's colour, and a set or unique item is
+        # the entry on that base when only one is (records/decisions.md, "An unidentified item
+        # is known by its base and rarity").
+        rarity = _UNID[colour]
+        base, code = name, _base_code(name)
+        if rarity in ("unique", "set"):
+            name = ""
+            table, field = (("uniqueitems", "code") if rarity == "unique"
+                            else ("setitems", "item"))
+            candidates = sorted({_name(r["index"]) for r in tables.table(table).values()
+                                 if r.get(field) == code})
+            if len(candidates) == 1:
+                name = candidates[0]
+    elif quoted and _norm(name) in _runewords():
         rarity, base, head = "runeword", _text(second), 3
         code = _base_code(base)
         runes = _text(tip_lines[2]).strip("'")
@@ -383,6 +429,8 @@ def build(tip_lines: list) -> dict:
         rarity, base, code = "quest", name, _quests()[_norm(name)]
     elif colour in ("gold", "green"):
         rarity, base, head = ("unique" if colour == "gold" else "set"), _text(second), 2
+        runes = _runes_in(_text(tip_lines[2]).strip("'")) if quoted else []
+        head += bool(runes)
         table = _uniques() if colour == "gold" else _sets()
         field = "code" if colour == "gold" else "item"
         named = table.get(_norm(name), [])
@@ -429,11 +477,14 @@ def build(tip_lines: list) -> dict:
         else:
             stat_lines.append(text)
 
-    if rarity in ("unique", "set"):
-        tiers = _entry_tiers(entries, stat_lines, rarity, name)
+    if rarity in ("unique", "set") and not unid:
+        tiers = _entry_tiers(entries, stat_lines, rarity, name, _socket_props(runes, code))
     if tiers is not None:
         rolls, more = _check_rolls(stat_lines, tiers, name)
     else:
         rolls, more = _all_rolls(stat_lines)
-    return {"name": name, "base": base, "code": code, "rarity": rarity, "ethereal": ethereal,
-            "sockets": sockets, "rolls": rolls, "review": review + more}
+    out = {"name": name, "base": base, "code": code, "rarity": rarity, "ethereal": ethereal,
+           "sockets": sockets, "rolls": rolls, "review": review + more}
+    if unid:
+        out |= {"unidentified": True, "candidates": candidates}
+    return out

@@ -127,6 +127,7 @@ class Store:
 
 def _line(r: dict) -> list[str]:
     """An item's name, base, rarity, flags and rolls as state-file fields."""
-    flags = (["eth"] if r["ethereal"] else []) + ([f"{r['sockets']}os"] if r["sockets"] else [])
+    flags = (["eth"] if r["ethereal"] else []) + ([f"{r['sockets']}os"] if r["sockets"] else []) \
+        + (["unid"] if r.get("unidentified") else [])
     rolls = dict.fromkeys(x["line"] for x in r["rolls"])     # a damage pair is two rolls of one line
     return [r["name"], r["base"], r["rarity"], " ".join(flags), "; ".join(rolls)]

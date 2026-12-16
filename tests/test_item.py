@@ -80,6 +80,27 @@ def test_a_gold_quest_item_is_no_unique():
     assert (rec["code"], rec["rarity"]) == ("std", "quest")
 
 
+def test_an_unidentified_item_is_known_by_its_base_and_rarity():
+    # Live frame: the set entry is the only one on Mesh Boots.
+    rec = item.build([[["Mesh Boots", "green"]], [["Defense: 37", "white"]],
+                      [["Required Strength: 65", "white"]], [["Unidentified", "red"]]])
+    assert (rec["name"], rec["code"], rec["rarity"], rec["unidentified"]) == \
+        ("Natalya's Soul", "xmb", "set", True)
+    # Many uniques are rings: the name stays open, with every candidate kept.
+    rec = item.build([[["Ring", "gold"]], [["Unidentified", "red"]]])
+    assert rec["name"] == "" and rec["rarity"] == "unique" and len(rec["candidates"]) > 1
+
+
+def test_runes_in_a_unique_add_to_its_stats():
+    # Heaven's Light with a Shael (live frame): its 20% attack speed and the rune's 20% show as
+    # one 40% line, and the quoted runes line does not make it a runeword.
+    rec = item.build([[["Heaven's Light", "gold"]], [["Mighty Scepter", "gold"]],
+                      [["'Shael'", "gold"]], [["+40% Increased Attack Speed", "blue"]],
+                      [["Socketed (1)", "blue"]]])
+    assert (rec["rarity"], rec["sockets"]) == ("unique", 1)
+    assert not [r for r in rec["review"] if "Attack Speed" in r["line"]]
+
+
 def test_an_upgraded_set_item_keeps_its_upgraded_base():
     # Death's Guard is a Sash in the set table; a cube recipe makes it a Demonhide Sash.
     rec = item.build([[["Death's Guard", "green"]], [["Demonhide Sash", "green"]]])

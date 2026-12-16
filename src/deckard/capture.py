@@ -227,6 +227,12 @@ def fixed_record(name: str) -> dict:
             "ethereal": False, "sockets": 0, "rolls": [], "review": []}
 
 
+def label(record: dict) -> str:
+    """The item's name, or for an unidentified one its base names no single entry of,
+    "unidentified <base>"."""
+    return record["name"] or f"unidentified {record['base']}"
+
+
 class Loop:
     """Reads still frames into the store. `frame` is the whole of one read, so a test drives it
     with screenshots."""
@@ -403,7 +409,7 @@ class Loop:
             if isinstance(tab, Worn):
                 self.store.put(Place(*key, at), record)
                 tab.items[at] = record
-                self.last = f"{record['name']}, {at}"
+                self.last = f"{label(record)}, {at}"
             else:
                 green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
                                   for c in range(at.columns)])
@@ -412,11 +418,11 @@ class Loop:
                     x0 = at.box(*min(covers))[0]
                     x1 = at.box(*max(covers))[2]
                     if abs((tips[0].left + tips[0].right) / 2 - (x0 + x1) / 2) > CENTRED:
-                        return (f"{record['name']}: its tooltip was placed by centring, but the "
+                        return (f"{label(record)}: its tooltip was placed by centring, but the "
                                 "item is not centred under it; not read.")
                 cell = tab.read(covers, record)
                 self.store.put(Place(*key, cell), record)
-                self.last = f"{record['name']}, {' '.join(filter(None, key[3:]))} {cell}"
+                self.last = f"{label(record)}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)
         return None
@@ -463,7 +469,7 @@ class Loop:
                     names = [f"{base} {s}" for s in self.sets[base]] if base in self.sets else [base]
                     row["slots"][base] = {"box": box, "sets": [
                         {"set": n[len(base) + 1:],
-                         "item": tab.items[n]["name"] if n in tab.items else None}
+                         "item": label(tab.items[n]) if n in tab.items else None}
                         for n in names]}
                 tabs.append(row)
                 continue
