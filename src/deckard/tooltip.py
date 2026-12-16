@@ -8,6 +8,7 @@ lays over the panel, checked against a screenshot of the same panel with no tool
 
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -91,10 +92,11 @@ def near(rgb: np.ndarray, references: dict[str, np.ndarray],
                                               f.body_bottom + y0)
                                       for f in _framed(rgb[y0:y1 + 1]))
                           if _placed((f.left, f.top, f.right, f.bottom), item, side, H)]
-                if not found:
-                    found += [Tooltip(l, t, r, b, b)
-                              for l, t, r, b in _frameless(rgb, R, window=(x0, y0, x1, y1))
-                              if _placed((l, t, r, b), item, side, H)]
+                for text in (False, True):
+                    if not found:
+                        found += [Tooltip(l, t, r, b, b) for l, t, r, b in
+                                  _frameless(rgb, R, window=(x0, y0, x1, y1), text=text)
+                                  if _placed((l, t, r, b), item, side, H)]
             if found:
                 break
     keep = []
@@ -309,10 +311,12 @@ def _edges(view: np.ndarray, flip: bool) -> _Edges:
 
 
 def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int] | None = None,
-               window: tuple[int, int, int, int] | None = None) -> list[tuple[int, int, int, int]]:
+               window: tuple[int, int, int, int] | None = None,
+               text: bool = False) -> list[tuple[int, int, int, int]]:
     """Frameless tooltip boxes against the reference panel `R`, in frame coordinates, looked for
     inside `window` (x0, y0, x1, y1) or the whole frame; given `beside`, only boxes with one side
-    mirrored (see `find`). Screen-edge tests use the whole frame's edges."""
+    mirrored (see `find`); with `text`, only boxes with one side at the screen's edge and the other
+    placed by centring the text (`_centred`). Screen-edge tests use the whole frame's edges."""
     Wf = rgb.shape[1]
     ox, oy, x1, y1 = window or (0, 0, Wf - 1, rgb.shape[0] - 1)
     L = _brightness(rgb[oy:y1 + 1, ox:x1 + 1])
@@ -371,6 +375,9 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
                 & strips_ok((l, b - BAND + 1, r, b), (l, b + 1, r, b + BAND)))
 
     shift = lambda boxes: [(l + ox, t + oy, r + ox, b + oy) for l, t, r, b in boxes]
+    if text:
+        return shift(_centred(rgb, ox, oy, lo_x, hi_x, L.shape[1], left, right, top, bottom,
+                              bottom_by_reference, boxes_ok))
     if beside is not None:
         bx0, by0, bx1, by1 = beside
         return shift(_mirrored((max(CLEAR - ox, 0), min(Wf - 1 - CLEAR - ox, L.shape[1] - 1)),
@@ -418,6 +425,47 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
         if not any(max(abs(x - y) for x, y in zip(box, k)) <= NEAR for k in keep):
             keep.append(box)
     return shift(_snap(D, U, box) for box in keep)
+
+
+@cache
+def _glyphs():
+    from deckard import parser          # parser imports this module
+    return parser.load_glyphs()
+
+
+def _centred(rgb, ox, oy, lo_x, hi_x, W, left, right, top, bottom, bottom_by_reference, boxes_ok):
+    """Boxes with one side against the screen's edge whose far side, unseen, lies as far out from
+    the body text's ink as the near side does (records/decisions.md, "A tooltip pushed against
+    the screen edge has its far side placed by centring its text"). Window coordinates; the top
+    and bottom are judged along the MIN_SIDE px beside the near side, and the box must pass
+    `boxes_ok` without its sides."""
+    from deckard import parser
+    found = {}                          # box -> its top's and bottom's edge matches
+    for v, near_right in [(int(v), True) for v in right.lines if v >= hi_x] + \
+                         [(int(v), False) for v in left.lines if v <= lo_x]:
+        a, z = (v - MIN_SIDE, v) if near_right else (v, v + MIN_SIDE)
+        tops = [int(t) for t in top.lines if top.ok(t, a, z)]
+        bottoms = [int(b) for b in bottom.lines if bottom.ok(b, a, z) or bottom_by_reference(b, a, z)]
+        l0, r0 = (0, v) if near_right else (v, W - 1)
+        for t in tops:
+            for b in bottoms:
+                if b - t < MIN_H:
+                    continue
+                try:
+                    body, _ = parser._windows(rgb, Tooltip(l0 + ox, t + oy, r0 + ox, b + oy, b + oy))
+                except ValueError:
+                    continue                # no whole number of lines fits: not a tooltip's rows
+                spans = [(g[0][1], g[-1][2]) for names, cls in body
+                         if (g := parser._match(cls, names, _glyphs()))]
+                if not spans:
+                    continue
+                x0, x1 = l0 + min(s for s, _ in spans), l0 + max(e for _, e in spans)  # x1 past ink
+                l, r = (x0 - (v + 1 - x1), v) if near_right else (v, x1 - 1 + (x0 - v))
+                if (r - l >= MIN_SIDE and l >= 0 and r < W
+                        and boxes_ok(l, np.array([t]), np.array([r]), np.array([b]), sides=False)[0]):
+                    found[(l, t, r, b)] = int(top.counts(t, l, r)[0] + bottom.counts(b, l, r)[0])
+    # One tooltip shows at a time; the box whose top and bottom darken most is it.
+    return [max(found, key=found.get)] if found else []
 
 
 def _mirrored(clear, beside, left, right, top, bottom, bottom_by_reference, boxes_ok):

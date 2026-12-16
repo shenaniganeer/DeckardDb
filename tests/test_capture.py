@@ -48,6 +48,8 @@ PLACED = {
     # last page read, shot 46's page 1.
     "shot-48": "Djinn Slayer, stash shared 1 2,3",
     "shot-49": "Herald of Zakarum, left hand I",
+    # Pushed against the screen's right edge, its left side over equipped items' art.
+    "shot-50": "Harpoonist's Grand Charm of Shock, inventory 7,0",
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}
