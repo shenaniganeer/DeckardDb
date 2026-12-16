@@ -9,12 +9,10 @@ import argparse
 import json
 import re
 import sys
-from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from numpy.lib.stride_tricks import sliding_window_view
 from PIL import Image
 
 from deckard.tooltip import Tooltip
@@ -93,6 +91,23 @@ def _windows(rgb: np.ndarray, tip: Tooltip):
             [(list(HINT), cut(hint, i)) for i in range(n_hints)])
 
 
+_GROUPS: list = [None, None]    # [glyph list, its _grouped arrays]: the one in use
+
+
+def _grouped(glyphs: list[Glyph]):
+    """The glyphs by width, ascending: (w, float32 (w * n, H) array whose row j * n + i holds the
+    group's glyph i's column j, each glyph's ink pixel count, each glyph's character)."""
+    if _GROUPS[0] is not glyphs:
+        groups = []
+        for w in sorted({g.bits.shape[1] for g in glyphs}):
+            gs = [g for g in glyphs if g.bits.shape[1] == w]
+            bits = np.stack([g.bits for g in gs]).astype(np.float32)        # n, H, w
+            groups.append((w, bits.transpose(2, 0, 1).reshape(w * len(gs), -1).copy(),
+                           bits.sum((1, 2)), np.array([g.char for g in gs], dtype=object)))
+        _GROUPS[:] = [glyphs, groups]
+    return _GROUPS[1]
+
+
 def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
     """[(char, x0, x1, colour)] that explains the window's ink at least cost: a skipped column
     costs its ink, a placed glyph its mismatched pixels plus GLYPH_COST."""
@@ -100,19 +115,35 @@ def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
     H, W = ink.shape
     f = ink.astype(np.float32)
     total = f.sum(0)
-    by_width = defaultdict(list)
-    for g in glyphs:
-        if g.bits.shape[1] <= W:
-            by_width[g.bits.shape[1]].append(g)
-    best = {}
-    for w, gs in by_width.items():
-        win = sliding_window_view(f, (H, w))[0]
-        T = np.stack([g.bits for g in gs]).astype(np.float32)
-        xor = (np.convolve(total, np.ones(w, np.float32), "valid")[None]
-               + T.sum((1, 2))[:, None] - 2 * np.einsum("xhw,nhw->nx", win, T, optimize=True))
+    groups = _grouped(glyphs)
+    ws = np.array([g[0] for g in groups], np.int64)
+    wmax = int(ws.max())
+    # A glyph that covers no ink costs more than skipping, which is free there: before the first
+    # ink column by a glyph's width, and past the last, only skips. Glyphs are placed in between.
+    inked = np.flatnonzero(total)
+    start = max(0, int(inked[0]) - wmax) if len(inked) else 0
+    end = int(inked[-1]) + 1 if len(inked) else 0
+    span = f[:, start:min(W, end + wmax)]
+    cum = np.concatenate([[0], np.cumsum(total)])
+    # Per width: the best glyph's cost and character at each x (inf where none is placed).
+    bx = np.full((len(ws), W), np.inf)
+    bc = np.empty((len(ws), W), dtype=object)
+    for i, (w, stack, sums, chars) in enumerate(groups):
+        X = min(end, W - w + 1) - start         # placements start .. start + X - 1
+        if X <= 0:
+            continue
+        # Overlap of each glyph at each x: its column j against ink column x + j, every column
+        # in one product, then shifted and summed.
+        cols = (stack @ span).reshape(w, len(sums), span.shape[1])
+        overlap = cols[0, :, :X].copy()
+        for j in range(1, w):
+            overlap += cols[j, :, j:j + X]
+        xs = np.arange(start, start + X)
+        xor = (cum[xs + w] - cum[xs])[None] + sums[:, None] - 2 * overlap
         k = xor.argmin(0)
-        best[w] = (xor[k, np.arange(xor.shape[1])], [gs[j].char for j in k])
-    cost = np.full(W + 1, np.inf)
+        bx[i, start:start + X] = xor[k, np.arange(X)] + GLYPH_COST
+        bc[i, start:start + X] = chars[k]
+    cost = np.full(W + 1 + wmax, np.inf)    # padded past W, where no glyph fits (bx is inf)
     cost[0] = 0
     back: list = [None] * (W + 1)
     for x in range(W):
@@ -121,11 +152,13 @@ def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
         c = cost[x] + total[x]
         if c < cost[x + 1]:
             cost[x + 1], back[x + 1] = c, (x, None)
-        for w, (bx, bc) in best.items():
-            if x < len(bx):
-                c = cost[x] + bx[x] + GLYPH_COST
-                if c < cost[x + w]:
-                    cost[x + w], back[x + w] = c, (x, bc[x])
+        if x >= end or x < start:
+            continue
+        c = cost[x] + bx[:, x]
+        hit = c < cost[x + ws]
+        if hit.any():
+            for i in np.flatnonzero(hit):               # widths differ: one target each
+                cost[x + ws[i]], back[x + ws[i]] = c[i], (x, bc[i, x])
     out = []
     x = W
     while x > 0:

@@ -123,6 +123,7 @@ NEAR = 3                       # px; boxes this close are one tooltip, the large
 SNAP, SNAP_MIN = 4, 20         # px a side may move to the reference's edge; comparable px a line needs
 GAP = (1, 6)                   # px between a tooltip and the grid item it sits directly above or below
 CLEAR = 8                      # px a mirrored tooltip's sides keep from the frame's left and right edge
+AT_EDGE = 4                    # px from the frame's left or right edge: a side pushed against it
 
 
 def _brightness(rgb: np.ndarray) -> np.ndarray:
@@ -214,7 +215,7 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
     comparable = R >= REF_MIN
     D = comparable & (q >= DARK_LO) & (q <= DARK_HI)
     U = comparable & (np.abs(q - 1) < SAME)
-    sD, sU = _integral(D), _integral(U)
+    sD, sU, sC = _integral(D), _integral(U), _integral(comparable)
 
     left, right = _edges(L, False), _edges(L[:, ::-1], True)
     top, bottom = _edges(L.T, False), _edges(L.T[:, ::-1], True)
@@ -235,19 +236,38 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
         return ((di + ui >= STRIP_MIN) & (do + uo >= STRIP_MIN)
                 & (di >= STRIP_FRAC * (di + ui)) & (uo >= STRIP_FRAC * (do + uo)))
 
+    def darkening_ends(inside, outside):
+        """A side over dark panel border or moving game world: adjacent pixels and the unchanged
+        share say nothing, but the darkened share of comparable art drops across it."""
+        di, ci = _rect(sD, *inside), _rect(sC, *inside)
+        do, co = _rect(sD, *outside), _rect(sC, *outside)
+        return ((ci >= STRIP_MIN) & (co >= STRIP_MIN)
+                & (di >= STRIP_FRAC * ci) & (do <= (1 - STRIP_FRAC) * co))
+
+    def left_ok(l, t, b, ends=True):
+        inside, outside = (l, t, l + BAND - 1, b), (l - BAND, t, l - 1, b)
+        return strips_ok(inside, outside) | (ends & darkening_ends(inside, outside))
+
+    def right_ok(r, t, b, ends=True):
+        inside, outside = (r - BAND + 1, t, r, b), (r + 1, t, r + BAND, b)
+        return strips_ok(inside, outside) | (ends & darkening_ends(inside, outside))
+
     def boxes_ok(l, t, r, b, sides=True):
-        """For scalar `l` and arrays `t`, `r`, `b`: the interior is darkened art, and the top,
-        bottom and (with `sides`) left and right pass `strips_ok`."""
+        """For scalar `l` and arrays `t`, `r`, `b`: the interior is darkened art, the top and
+        bottom pass `strips_ok`, and (with `sides`) the left and right pass it, or, for the side
+        across from one at the screen's edge, `darkening_ends`."""
         di, ui = _rect(sD, l, t, r, b), _rect(sU, l, t, r, b)
+        W = sD.shape[1] - 1
         return ((di + ui >= MIN_CMP) & (di >= INSIDE_DARK * (di + ui))
-                & (not sides or (strips_ok((l, t, l + BAND - 1, b), (l - BAND, t, l - 1, b))
-                                 & strips_ok((r - BAND + 1, t, r, b), (r + 1, t, r + BAND, b))))
+                & (not sides or (left_ok(l, t, b, r >= W - 1 - AT_EDGE)
+                                 & right_ok(r, t, b, l <= AT_EDGE)))
                 & strips_ok((l, t, r, t + BAND - 1), (l, t - BAND, r, t - 1))
                 & strips_ok((l, b - BAND + 1, r, b), (l, b + 1, r, b + BAND)))
 
     if beside is not None:
         return _mirrored(L.shape[1], beside, left, right, top, bottom, bottom_by_reference, boxes_ok)
 
+    W = L.shape[1]
     found = []
     # Per left line, every right line at once: [right line, top or bottom line] masks.
     tl, bl = top.lines[None, :], bottom.lines[None, :]
@@ -259,18 +279,28 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
         tok = (tl >= lo) & (tl <= hi) & top.ok(tl, xl, xrs)
         bok = ((bl >= lo) & (bl <= hi)
                & (bottom.ok(bl, xl, xrs) | bottom_by_reference(bl, xl, xrs)))
-        cand = []   # (right line, top, bottom) arrays of boxes whose four sides pass
+        cand = []   # (right line, top, bottom, left side's edges pass, right side's) arrays
         for k in np.flatnonzero(tok.any(1) & bok.any(1)):
             xr = xrs[k, 0]
             T, B = np.meshgrid(top.lines[tok[k]], bottom.lines[bok[k]], indexing="ij")
             tall = B - T >= MIN_H
             T, B = T[tall], B[tall]
-            sides = left.ok(xl, T, B) & right.ok(xr, T, B)
-            if sides.any():
-                cand.append((np.full(int(sides.sum()), xr), T[sides], B[sides]))
+            el, er = left.ok(xl, T, B), right.ok(xr, T, B)
+            one = el | er
+            if one.any():
+                cand.append((np.full(int(one.sum()), xr), T[one], B[one], el[one], er[one]))
         if not cand:
             continue
-        R, T, B = (np.concatenate(a) for a in zip(*cand))
+        R, T, B, el, er = (np.concatenate(a) for a in zip(*cand))
+        # A tooltip pushed against the screen edge: its far side may pass on the reference alone.
+        sides = el & er
+        if (need := er & ~el & (R >= W - 1 - AT_EDGE)).any():
+            sides[need] = left_ok(xl, T[need], B[need])
+        if xl <= AT_EDGE and (need := el & ~er).any():
+            sides[need] = right_ok(R[need], T[need], B[need])
+        R, T, B = R[sides], T[sides], B[sides]
+        if not len(R):
+            continue
         good = boxes_ok(xl, T, R, B)
         found += [(int(xl), int(t), int(r), int(b)) for r, t, b in zip(R[good], T[good], B[good])]
 
