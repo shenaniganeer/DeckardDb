@@ -32,7 +32,8 @@ empty cells look full. An item whose cells later show empty was moved, and drops
 cell holding an item has been read, `Store.replace_tab` replaces the stored tab; equipment is
 stored as each slot is read. The status file shows the cells not yet read.
 
-Shared stash items belong to the account under tab `shared 1` to `shared 5`. The page comes from
+Every item is stored under the account and realm set on the Capture page; the loop reads nothing
+until both are set. Shared stash items belong to the account under tab `shared 1` to `shared 5`. The page comes from
 the label, or from the last label read while the stash stayed on the shared tab.
 
 ## Gems, Materials and Runes

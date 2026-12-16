@@ -15,22 +15,24 @@ STATE = ROOT / "deckard_state.md"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS item (
+    account   TEXT NOT NULL,    -- the player's account name, as set on the Capture page
     realm     TEXT NOT NULL,
-    character TEXT NOT NULL,    -- '' for the shared stash
+    character TEXT NOT NULL,    -- '' for the account's shared tabs
     container TEXT NOT NULL,    -- stash, inventory, cube, equipped
     tab       TEXT NOT NULL,    -- '' where the container has no tabs
     cell      TEXT NOT NULL,    -- 'column,row' of the item's top-left cell, or an equipment slot
     quantity  INTEGER NOT NULL, -- stack count in the Gems, Materials and Runes tabs, else 1
     record    TEXT NOT NULL,    -- the item record (deckard.item.build) as JSON
-    PRIMARY KEY (realm, character, container, tab, cell)
+    PRIMARY KEY (account, realm, character, container, tab, cell)
 )
 """
-_COLUMNS = ("realm", "character", "container", "tab", "cell", "name", "base", "rarity", "flags",
+_COLUMNS = ("account", "realm", "character", "container", "tab", "cell", "name", "base", "rarity", "flags",
             "rolls", "quantity")
 
 
 @dataclass(frozen=True)
 class Place:
+    account: str
     realm: str
     character: str
     container: str
@@ -43,6 +45,10 @@ class Store:
         self.state = state
         self.con = sqlite3.connect(db)
         self.con.execute(_SCHEMA)
+        columns = [r[1] for r in self.con.execute("PRAGMA table_info(item)")]
+        if "account" not in columns:
+            self.con.close()
+            raise RuntimeError(f"{db} predates the account column: delete it and capture again")
 
     def close(self):
         self.con.close()
@@ -53,30 +59,34 @@ class Store:
             self._insert(place, record, quantity)
         self.write_state()
 
-    def replace_tab(self, realm: str, character: str, container: str, tab: str,
+    def replace_tab(self, account: str, realm: str, character: str, container: str, tab: str,
                     items: dict[str, tuple[dict, int]]):
         """Replaces a fully read tab's items with what was read, by cell: (record, quantity).
         Items no longer there drop out."""
         with self.con:
-            self.con.execute("DELETE FROM item WHERE realm=? AND character=? AND container=? "
-                             "AND tab=?", (realm, character, container, tab))
+            self.con.execute("DELETE FROM item WHERE account=? AND realm=? AND character=? "
+                             "AND container=? AND tab=?",
+                             (account, realm, character, container, tab))
             for cell, (record, quantity) in items.items():
-                self._insert(Place(realm, character, container, tab, cell), record, quantity)
+                self._insert(Place(account, realm, character, container, tab, cell), record,
+                             quantity)
         self.write_state()
 
     def _insert(self, p: Place, record: dict, quantity: int):
-        self.con.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (p.realm, p.character, p.container, p.tab, p.cell, quantity,
+        self.con.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (p.account, p.realm, p.character, p.container, p.tab, p.cell, quantity,
                           json.dumps(record, ensure_ascii=False)))
 
     def write_state(self):
         """Rewrites the state file: one pipe-delimited line per stored item."""
-        rows = self.con.execute("SELECT realm, character, container, tab, cell, quantity, record "
-                                "FROM item ORDER BY realm, character, container, tab, cell")
+        rows = self.con.execute("SELECT account, realm, character, container, tab, cell, quantity, "
+                                "record FROM item "
+                                "ORDER BY account, realm, character, container, tab, cell")
         out = ["# Deckard state", "", "Generated from deckard.db; never edit.", "",
                "|".join(_COLUMNS)]
-        for realm, character, container, tab, cell, quantity, record in rows:
-            out.append("|".join([realm, character, container, tab, cell] + _line(json.loads(record))
+        for account, realm, character, container, tab, cell, quantity, record in rows:
+            out.append("|".join([account, realm, character, container, tab, cell]
+                                + _line(json.loads(record))
                                 + [str(quantity)]))
         tmp = self.state.with_suffix(".tmp")
         tmp.write_text("\n".join(out) + "\n", encoding="utf-8")

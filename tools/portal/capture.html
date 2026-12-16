@@ -7,13 +7,13 @@
   body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 980px;
          color: #1d1d1f; background: #fafafa; }
   @media (prefers-color-scheme: dark) { body { color: #e8e8ea; background: #18181a; }
-    input, .tab { background: #232326; color: inherit; border-color: #3a3a3e; } }
+    input, select, .tab { background: #232326; color: inherit; border-color: #3a3a3e; } }
   h1 { font-size: 20px; margin: 0 0 16px; }
   .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin-bottom: 16px; }
   .facts dt { font-weight: 600; }
   .facts dd { margin: 0; }
   form { display: inline-flex; gap: 8px; }
-  input { font: inherit; padding: 2px 8px; border: 1px solid #ccc; border-radius: 6px; }
+  input, select { font: inherit; padding: 2px 8px; border: 1px solid #ccc; border-radius: 6px; }
   button { font: inherit; padding: 2px 14px; border-radius: 6px; border: 0; background: #3b5bdb;
            color: #fff; cursor: pointer; }
   .msg { color: #b3261e; }
@@ -35,9 +35,12 @@
   <dt>Capture</dt><dd><span id="armed">…</span>
       <button id="run" hidden></button></dd>
   <dt>Character</dt><dd id="character">…</dd>
+  <dt>Account</dt>
+  <dd><form id="f"><input id="account" placeholder="Battle.net name" required>
+      <button title="Record items read from now on under this account">Set</button></form></dd>
   <dt>Realm</dt>
-  <dd><form id="f"><input id="realm" placeholder="Online softcore ladder" required>
-      <button title="Record items read from now on under this realm">Set</button></form></dd>
+  <dd><select id="realm" title="Record items read from now on under this realm">
+      <option value="" disabled>Pick the realm</option></select></dd>
   <dt>Last read</dt><dd id="last">…</dd>
 </dl>
 <p id="message" class="msg"></p>
@@ -49,8 +52,8 @@
 <script>
 const $ = id => document.getElementById(id);
 let typing = false;
-$("realm").addEventListener("focus", () => typing = true);
-$("realm").addEventListener("blur", () => typing = false);
+$("account").addEventListener("focus", () => typing = true);
+$("account").addEventListener("blur", () => typing = false);
 
 async function post(body) {
   const r = await fetch("/api/capture", {method: "POST",
@@ -71,7 +74,11 @@ function show(s) {
   $("run").textContent = s.running ? "Stop" : "Start";
   $("run").title = s.running ? "End the capture program" : "Start the capture program";
   $("character").textContent = s.character || "Not known: open the character sheet";
-  if (!typing) $("realm").value = s.realm || "";
+  if (!typing && "account" in s) $("account").value = s.account || "";
+  const pick = $("realm");
+  if (s.realms && pick.options.length === 1)
+    for (const r of s.realms) pick.add(new Option(r, r));
+  if (s.realms && document.activeElement !== pick) pick.value = s.realm || "";
   $("last").textContent = s.last || "Nothing yet";
   $("message").textContent = s.error || s.message || "";
   const tabs = $("tabs");
@@ -117,6 +124,10 @@ $("run").addEventListener("click", async () => {
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
+  show(await post({account: $("account").value}));
+  $("account").blur();
+});
+$("realm").addEventListener("change", async () => {
   show(await post({realm: $("realm").value}));
   $("realm").blur();
 });

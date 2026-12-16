@@ -29,7 +29,7 @@ and characters, and answers game questions through Gemini on a portal page.
 ## Steps
 
 ### 1. Build the local sample library
-Status: open
+Status: done
 
 - Intent: `samples/` in the main checkout (git-ignored; tests in a job checkout find it beside the
   common git dir) holds tooltip and panel regions cut from the user's 42 screenshots, each with its

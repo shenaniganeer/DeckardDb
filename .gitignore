@@ -11,6 +11,7 @@ deckard_state.tmp
 deckard_status.json
 deckard_status.tmp
 deckard_realm.txt
+deckard_account.txt
 deckard_capture.json
 deckard_capture.log
 .venv/
