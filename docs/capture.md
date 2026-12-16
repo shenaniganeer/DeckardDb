@@ -9,7 +9,8 @@ OpenMP threads, whose default is to spin between grabs; at the loop's tick they 
 take several cores, so the loop sets `OMP_WAIT_POLICY=PASSIVE` before dxcam loads. It reads a
 frame once two grabs in a
 row match over the open panels (the image is still), a panel is open, and the frame differs from
-the last one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
+the last one read, in its pixels or in the lit weapon set tab (a swap between like hands changes
+only that tab). `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
 sample screenshots. Rulings: [records/decisions.md](../records/decisions.md).
 
 ## Where an item is

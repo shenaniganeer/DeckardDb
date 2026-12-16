@@ -698,8 +698,12 @@ def run(loop: Loop, title: str, key) -> None:
             if p == panels.Panels():
                 prev = None                             # nothing open: nothing to read
                 continue
-            # Stillness is judged over the open panels only: the game world beside them moves.
-            small = (p, _small(rgb, p))
+            # Stillness is judged over the open panels only: the game world beside them moves. A
+            # weapon swap with like hands lights only the other set tab, too small a change to
+            # count, so the lit set is part of what the frame shows.
+            shows = (p, weapon_set(rgb, loop.sets, lambda box: False) if p.right == "inventory"
+                     else None)
+            small = (shows, _small(rgb, p))
             still = _same(prev, small)
             prev = small
             if not still or _same(done, small):
