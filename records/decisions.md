@@ -143,6 +143,16 @@ The capture loop writes a status file; the portal's Capture page shows whether c
 the active character, the realm with a field to change it, and each tab's grid with the cells not
 yet read. The app has no window of its own.
 
+## Item art may come from captures, online libraries or the closed game's files (2026-12-16, User)
+
+The project is for personal use, so art for renders may be cut from screenshots, taken from an
+online art library, or read from the game files while the game is closed. Reading game files
+while the game runs stays out, under the screen-capture-only ruling.
+
+## The player plays single-player self-found and does not trade (2026-12-16, User)
+
+Trade values and price sites are out of scope; keep-or-drop verdicts weigh the player's own needs.
+
 ## The hovered item is placed by the game's green cell tint (2026-12-16, User)
 
 The game tints the hovered item's cells green in the stash, inventory, cube and equipment slots;
