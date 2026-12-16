@@ -133,7 +133,9 @@ def detect(rgb: np.ndarray, anchors: Anchors) -> Panels:
         tab = left[0].removeprefix("stash-")
         label = _crop(rgb, PAGE_LABEL)
         if tab == "shared":
-            page = next((n for n, c in anchors.pages.items() if np.array_equal(label, c)), None)
+            # DXGI capture rounds some pixels one level off a GDI grab of the same picture.
+            page = next((n for n, c in anchors.pages.items()
+                         if np.abs(label.astype(np.int16) - c).mean() < MATCH), None)
     return Panels(left="stash" if tab else (left[0] if left else None),
                   right="inventory" if "inventory" in seen else None, tab=tab, page=page)
 

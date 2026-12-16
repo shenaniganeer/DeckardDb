@@ -27,8 +27,10 @@ the gold, so they keep fewer anchors than gems, materials and runes.
 ## Shared stash page
 
 Only the shared tab has pages ("Page n / 5"). The label is printed in a smaller font than tooltip
-text, so the glyph reader cannot read it; it is matched whole against one sample per page. A label
-a tooltip covers, or a page with no sample, gives no page.
+text, so the glyph reader cannot read it; it is matched whole against one sample per page, by the
+same mean difference as an anchor: the capture loop's DXGI grab rounds some pixels one level off
+the GDI-grabbed samples, and another page's label differs by far more. A label a tooltip covers,
+or a page with no sample, gives no page.
 
 ## Rebuilding
 
