@@ -24,9 +24,12 @@ A tooltip scales the brightness of everything under it by 0.47 in every channel,
    is darkened and, on each side, the strip just inside is darkened and the strip just outside
    unchanged. This check rejects the stash grid and the slot boxes, which the adjacent-pixel
    test alone accepts.
-3. **Bottom on a slot border.** A tooltip's bottom usually lies on the hovered item's slot
-   border, where the panel art changes at the same line and adjacent pixels say nothing. A bottom
-   side passes on the reference strips alone when both strips hold enough comparable art.
+3. **Top or bottom on a slot border.** A tooltip's bottom usually lies on the hovered item's
+   slot border, where the panel art changes at the same line and adjacent pixels say nothing; so
+   may a top over the stash grid. A row where the darkened art in the reference comparison rises
+   threefold is a candidate top, and one where it falls threefold a candidate bottom, beside the
+   edge lines; a top or bottom passes on the reference strips alone when both strips hold enough
+   comparable art.
    **A side on the panel's dark border or over the game world** (a tooltip pushed against the
    screen edge) has too few usable adjacent pixels, and the moving world outside it matches the
    reference only in part. When the opposite side passes on its edges within 4 px of the
@@ -37,7 +40,10 @@ A tooltip scales the brightness of everything under it by 0.47 in every channel,
 
 Slot interiors are not comparable to the reference. Empty slots are black, the blue or red behind
 an item is the game's usable/unusable tint, and equipment slots in the reference show ghost icons.
-The comparison relies on the fixed art around them.
+The comparison relies on the fixed art around them, except for the red tint: it is fixed
+(`RED_CELL`) and bright enough to compare, so a red pixel (green and blue at most 0.4 of its red),
+darkened or not, is compared to it. A character who can use none of a stash's items (a mule) shows
+a grid of red cells, and a tooltip over that grid has no other comparable art.
 
 A frameless box that overlaps a framed one is the same tooltip, and only the framed one is kept.
 

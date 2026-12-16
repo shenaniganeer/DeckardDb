@@ -171,6 +171,8 @@ PROBE = 21                     # px out from the item's edge read for a tooltip'
                                # lies within PLACE, and its 15 rows inside that side hold no text
 SPAN_MIN = 10                  # darkened px around the item's centre column that show a tooltip there
 MARGIN = 64                    # px a search window reaches beyond the span read and the item's edge
+RED_CELL = (110, 18, 20)       # a grid cell's background under an item the character cannot use
+RED_GB = 0.4                   # a red cell pixel's green and blue are at most this share of its red
 
 
 def _brightness(rgb: np.ndarray) -> np.ndarray:
@@ -189,7 +191,14 @@ def _reference(rgb: np.ndarray, references: dict[str, np.ndarray]) -> np.ndarray
         Rs = R[::4, ::4]
         return int(((Rs >= REF_MIN) & (np.abs(Ls / np.maximum(Rs, 1) - 1) < SAME)).sum())
 
-    return max(references.values(), key=same)
+    R = max(references.values(), key=same)
+    # The references' grid cells are empty, too dark to compare; a cell under an item the
+    # character cannot use is drawn RED_CELL, so its red pixels, darkened or not, compare to that.
+    a = rgb.astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    red = ((R < REF_MIN) & (r >= REF_MIN) & (r <= RED_CELL[0] + RED_CELL[0] // 10)
+           & (g <= RED_GB * r) & (b <= RED_GB * r))
+    return np.where(red, np.float32(sum(RED_CELL) / 3), R)
 
 
 def _placed(box, item, side, H) -> bool:
@@ -347,6 +356,21 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
         return ((di + ui >= STRIP_MIN) & (do + uo >= STRIP_MIN)
                 & (di >= STRIP_FRAC * (di + ui)) & (uo >= STRIP_FRAC * (do + uo)))
 
+    def top_by_reference(ys, l, r):
+        """A top on a slot border, as `bottom_by_reference`."""
+        di, ui = _rect(sD, l, ys, r, ys + BAND - 1), _rect(sU, l, ys, r, ys + BAND - 1)
+        do, uo = _rect(sD, l, ys - BAND, r, ys - 1), _rect(sU, l, ys - BAND, r, ys - 1)
+        return ((di + ui >= STRIP_MIN) & (do + uo >= STRIP_MIN)
+                & (di >= STRIP_FRAC * (di + ui)) & (uo >= STRIP_FRAC * (do + uo)))
+
+    # Rows where the darkened art rises threefold going in: a top or bottom the reference shows
+    # where adjacent pixels show no edge (a slot border).
+    dr = D.sum(1)
+    top_lines = np.union1d(top.lines,
+                           np.flatnonzero((dr[1:] >= MIN_RUN) & (3 * dr[:-1] <= dr[1:])) + 1)
+    bottom_lines = np.union1d(bottom.lines,
+                              np.flatnonzero((dr[:-1] >= MIN_RUN) & (3 * dr[1:] <= dr[:-1])))
+
     def darkening_ends(inside, outside):
         """A side over dark panel border or moving game world: adjacent pixels and the unchanged
         share say nothing, but the darkened share of comparable art drops across it."""
@@ -386,19 +410,19 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
 
     found = []
     # Per left line, every right line at once: [right line, top or bottom line] masks.
-    tl, bl = top.lines[None, :], bottom.lines[None, :]
+    tl, bl = top_lines[None, :], bottom_lines[None, :]
     for xl, llo, lhi in zip(left.lines, left.lo, left.hi):
         k0 = np.searchsorted(right.lines, xl + MIN_SIDE)
         xrs = right.lines[k0:, None]
         lo = np.minimum(llo, right.lo[k0:, None]) - REACH
         hi = np.maximum(lhi, right.hi[k0:, None]) + REACH
-        tok = (tl >= lo) & (tl <= hi) & top.ok(tl, xl, xrs)
+        tok = (tl >= lo) & (tl <= hi) & (top.ok(tl, xl, xrs) | top_by_reference(tl, xl, xrs))
         bok = ((bl >= lo) & (bl <= hi)
                & (bottom.ok(bl, xl, xrs) | bottom_by_reference(bl, xl, xrs)))
         cand = []   # (right line, top, bottom, left side's edges pass, right side's) arrays
         for k in np.flatnonzero(tok.any(1) & bok.any(1)):
             xr = xrs[k, 0]
-            T, B = np.meshgrid(top.lines[tok[k]], bottom.lines[bok[k]], indexing="ij")
+            T, B = np.meshgrid(top_lines[tok[k]], bottom_lines[bok[k]], indexing="ij")
             tall = B - T >= MIN_H
             T, B = T[tall], B[tall]
             el, er = left.ok(xl, T, B), right.ok(xr, T, B)
