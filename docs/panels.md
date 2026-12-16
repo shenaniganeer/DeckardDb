@@ -37,16 +37,17 @@ or a page with no sample, gives no page.
 The anchors live in `src/deckard/data/panels.npz`, cut by
 
     uv run deckard-panels build samples/references --ref samples/panels/cube.png \
-        --none samples/screens/shot-42.png \
+        --ref samples/panels/menu.png --none samples/screens/shot-42.png \
         --page 1=samples/screens/shot-07.png --page 2=samples/references/stash-shared.png \
         --page 3=samples/screens/shot-06.png --page 4=samples/panels/shared-4.png \
         --page 5=samples/panels/shared-5.png
 
 Every reference shows its variant and counts as a frame without every other one, so a further
 screenshot of a panel already referenced goes elsewhere, as the page samples do, or it removes
-that panel's anchors. The cube's reference stays out of `samples/references` because the
-frameless tooltip pass (`docs/tooltip.md`) reads that folder and picks the cube for some shared
-stash frames.
+that panel's anchors. The cube's and the character selection screen's references stay out of
+`samples/references` because the frameless tooltip pass (`docs/tooltip.md`) reads that folder and
+picks the cube for some shared stash frames. The selection screen ("menu") is known by its
+Options to Exit buttons only, since its logo's flames move.
 
 `tests/test_panels.py` checks that this reproduces the committed file. `deckard-panels show
 <png>...` prints what is open in screenshots.

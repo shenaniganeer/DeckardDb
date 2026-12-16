@@ -105,8 +105,13 @@ def test_a_tab_is_seen_before_any_item_is_hovered(samples, tmp_path):
     tab.read({empty}, {"name": "Raven Frost", "base": "Ring", "code": "rin", "rarity": "unique",
                        "ethereal": False, "sockets": 0, "rolls": [], "review": []})
     loop.frame(shared)
-    store.close()
     assert not tab.items and tab.cells[empty] == "e"
+    # Back at character selection, only the shared tabs show.
+    loop.frame(np.asarray(Image.open(samples / "panels" / "menu.png").convert("RGB")))
+    store.close()
+    status = loop.status()
+    assert status["character"] is None and status["shown"] is None
+    assert all(t["character"] == "" for t in status["tabs"])
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
