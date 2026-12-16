@@ -129,6 +129,28 @@ FACET = ["100% Chance to cast level 47 Chain Lightning when you Die",
          "-3% to Enemy Lightning Resistance"]
 
 
+def test_warlock_skill_levels_are_a_class_skill_line():
+    # A live frame's Horazon's Countenance, the stat lines above its set bonuses.
+    lines = [[["Horazon's Countenance", "green"]], [["Demonhead", "green"]],
+             [["Defense: 131", "white"]], [["Required Level: 62", "white"]],
+             [["+1 to Warlock Skills", "blue"]],
+             [["83% Bonus to Attack Rating (Based on Character Level)", "blue"]],
+             [["+19 to Strength", "blue"]], [["Magic Damage Reduced by 8", "blue"]]]
+    rec = item.build(lines)
+    assert (rec["name"], rec["rarity"], rec["review"]) == ("Horazon's Countenance", "set", [])
+
+
+def test_class_only_single_skill_lines_match_their_skills():
+    # A live frame's Measured Wrath, its stat lines up to the class-only skills.
+    lines = [[["Measured Wrath", "gold"]], [["Burnt Text", "gold"]],
+             [["+1 to Warlock Skills", "blue"]],
+             [["+1 to Flame Wave (Warlock Only)", "blue"]],
+             [["+3 to Ring of Fire (Warlock Only)", "blue"]],
+             [["+1 to Summon Tainted (Warlock Only)", "blue"]]]
+    rec = item.build(lines)
+    assert (rec["name"], rec["rarity"], rec["review"]) == ("Measured Wrath", "unique", [])
+
+
 def test_entries_sharing_name_and_base_are_told_apart_by_their_stat_lines():
     rec = _facet(*FACET)
     assert (rec["code"], rec["rarity"], rec["review"]) == ("jew", "unique", [])

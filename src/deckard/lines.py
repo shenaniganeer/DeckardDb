@@ -110,4 +110,10 @@ def match(text: str) -> list[Match]:
             nums = tuple(int(g) for g in m.groups() if g is not None and re.fullmatch(r"[+-]?\d+", g))
             texts = tuple(g for g in m.groups() if g is not None and not re.fullmatch(r"[+-]?\d+", g))
             out.append(Match(key, nums, texts, prefix, suffix, per_level))
+    if suffix:
+        # ItemModifierClassSkill's second %s is the class-only suffix stripped above, so its
+        # skill name is the whole of what ItemModifierNonClassSkill's one %s matched.
+        out = [m for m in out if m.key != "ItemModifierClassSkill"]
+        out += [Match("ItemModifierClassSkill", m.numbers, m.texts, prefix, suffix, per_level)
+                for m in out if m.key == "ItemModifierNonClassSkill"]
     return out
