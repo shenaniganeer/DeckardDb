@@ -22,6 +22,16 @@ def test_finds_every_tooltip(samples):
     assert not wrong, f"boxes differ from samples/expected/tooltips.json: {wrong}"
 
 
+def test_a_side_over_empty_cells_is_mirrored_about_the_hovered_item(samples):
+    """Shot 47: the Horadric Cube's tooltip ends over empty inventory cells, so its right side shows
+    no darkening; the box spans the Cube's hovered cells, inventory 0,2 to 1,3."""
+    rgb = np.asarray(Image.open(samples / "screens" / "shot-47.png").convert("RGB"))
+    refs = tooltip.load_references(samples / "references")
+    assert tooltip.find(rgb, refs) == []
+    assert tooltip.find(rgb, refs, beside=(1694, 870, 1818, 994)) == \
+        [tooltip.Tooltip(1570, 779, 1942, 866, 866)]
+
+
 def test_no_frame_no_tooltip():
     assert tooltip.find(np.zeros((300, 400, 3), np.uint8)) == []
 

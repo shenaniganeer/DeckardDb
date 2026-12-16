@@ -40,6 +40,7 @@ GREEN_MIN = 30       # a hover-tinted pixel's green is at least this
 TINT = 1.6           # and at least this many times its red and its blue
 GREEN_SHARE = 0.15   # a hovered cell's ring is at least this share tinted pixels
 UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
+CENTRED = 3          # px; a mirrored tooltip's centre and its item's lie at most this far apart
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,17 @@ def cells(rgb: np.ndarray, grid: Grid) -> dict[tuple[int, int], str]:
 
 def hovered(seen: dict[tuple[int, int], str]) -> set[tuple[int, int]]:
     return {k for k, v in seen.items() if v == "h"}
+
+
+def _beside(rgb: np.ndarray, grids: list[Grid]) -> tuple[int, int, int, int] | None:
+    """The pixel box spanning the hovered cells, when exactly one of `grids` shows any."""
+    shown = [(grid, hovered(cells(rgb, grid))) for grid in grids]
+    shown = [(grid, h) for grid, h in shown if h]
+    if len(shown) != 1:
+        return None
+    grid, h = shown[0]
+    return (grid.box(min(c for c, _ in h), 0)[0], grid.box(0, min(r for _, r in h))[1],
+            grid.box(max(c for c, _ in h), 0)[2], grid.box(0, max(r for _, r in h))[3])
 
 
 def footprint(size: tuple[int, int], green: np.ndarray) -> frozenset:
@@ -284,6 +296,15 @@ class Loop:
             views.append(((*where, self.character, "inventory", ""), self.grids["inventory"]))
         if any(k[2] is None for k, _ in views):
             return "Open the character sheet so capture knows the character."
+        # A tooltip side over empty cells shows nothing; with no tooltip found, one beside the
+        # hovered grid item is looked for with that side mirrored (records/decisions.md, "A
+        # tooltip side that cannot be seen is mirrored about the hovered item").
+        beside = None
+        if not tips:
+            beside = _beside(rgb, [grid for _, grid in views])
+            if beside is not None:
+                tips = tooltip.find(rgb, self.references, beside=beside)
+                covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
         # A tooltip's text and darkening make the cells under it unreliable as empty or not; the
         # hover's green shows through, but so does a set item's green text, so a hover seen clear
         # of every tooltip wins over one seen under a tooltip.
@@ -317,7 +338,10 @@ class Loop:
             return "More than one item shows as hovered; not read."
         if no_set and not found:
             return "A tooltip covers the weapon set tabs; the hovered weapon is not read."
-        if found and len(tips) == 1:
+        # Green item art shows as hovered with no tooltip at all, so only several tooltips are told.
+        if found and len(tips) > 1:
+            return f"A hovered item shows {len(tips)} tooltips, not one; not read."
+        if found and tips:
             _, key, tab, at = found[0]
             record = item.build(parser.read(rgb, tips[0], self.glyphs)["lines"])
             if isinstance(tab, Worn):
@@ -327,7 +351,14 @@ class Loop:
             else:
                 green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
                                   for c in range(at.columns)])
-                cell = tab.read(footprint(item.size(record["code"]), green), record)
+                covers = footprint(item.size(record["code"]), green)
+                if beside is not None:
+                    x0 = at.box(*min(covers))[0]
+                    x1 = at.box(*max(covers))[2]
+                    if abs((tips[0].left + tips[0].right) / 2 - (x0 + x1) / 2) > CENTRED:
+                        return (f"{record['name']}: its tooltip was placed by centring, but the "
+                                "item is not centred under it; not read.")
+                cell = tab.read(covers, record)
                 self.last = f"{record['name']}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)

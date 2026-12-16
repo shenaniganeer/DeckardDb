@@ -185,3 +185,14 @@ The tooltip font draws the letter I and the digit 1 almost alike, and a glyph ma
 either way (Immortal King's Detail read as "1mmortal"). A 1 in a word whose other characters
 include letters and no digits reads as I; an I in a word whose other characters include digits
 and no letters reads as 1. The Immortal King's Detail tooltip is sample shot-45.
+
+## A tooltip side that cannot be seen is mirrored about the hovered item (2026-12-15, User)
+
+A frameless tooltip's side over empty, near-black cells shows no darkening, so the box cannot be
+found (the Horadric Cube's tooltip, sample shot-47). The game centres a tooltip drawn directly
+above or below a grid item on that item, unless the screen edge pushes it aside: within 2 px in
+every such sample. So when one side is missing, it is placed by mirroring the other about the
+hovered item's centre, only for an item in a grid (not an equipment slot), with the tooltip
+directly above or below it, the visible side clear of the screen edge and the mirrored side
+inside the screen; and the item read must prove centred under the box, or it is not read. The
+user warned that not all tooltips are centred on their item.
