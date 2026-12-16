@@ -249,3 +249,11 @@ base (Mesh Boots in set green is Natalya's Soul); where several entries share th
 rings and amulets, the name stays empty and the entries are kept as candidates, shown as
 "unidentified <base>". The user confirmed that not every item can be told apart, jewellery in
 particular.
+
+## A read item counts as moved only when every cell it covers reads empty (2026-12-16, User)
+
+Dark item art can make a cell read empty while the item is still there: Griswold's Heart, 2x3 in
+the personal stash, reads empty at one of its six cells in every frame, so dropping an item at its
+first empty cell dropped the Heart each time the stash was looked at. A moved or removed item
+empties every cell it covered; an item put in its place is read and replaces any read item it
+overlaps. The Capture page shows a cell under a read item as read, whatever its own state.
