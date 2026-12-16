@@ -137,6 +137,13 @@ gives no count. One still frame of the tab gives every item and count: the item 
 position (a slot list confirmed by the user), the count from a small-digit reader trained on the
 sample counts the user checks. No hovering is needed on these tabs.
 
+## The shared stash and the Gems, Materials and Runes tabs belong to the account within one realm (2026-12-16, User)
+
+Every character of one realm shares them: online softcore non-ladder, online softcore ladder,
+online hardcore, online hardcore ladder and offline each have their own. They are stored under the
+account (no character) and the realm the user has set, so the realm must name the mode and
+ladder. Today the user plays only online softcore non-ladder.
+
 ## The realm and the cells not yet read show on a Capture page in the portal (2026-12-16, User)
 
 The capture loop writes a status file; the portal's Capture page shows whether capture is armed,

@@ -88,19 +88,16 @@
 "Charged Essence of Hatred" = [658, 535, 720, 598]
 "Burning Essence of Terror" = [727, 535, 789, 598]
 "Festering Essence of Destruction" = [796, 535, 858, 598]
+"Talic's Anguish" = [520, 292, 582, 420]
+"Korlic's Pain" = [588, 292, 650, 420]
+"Madawc's Ire" = [658, 292, 720, 420]
+"Bul-Kathos' Nightmare" = [727, 292, 789, 420]
+"Worusk's End" = [796, 292, 858, 420]
+"Western Worldstone Shard" = [520, 442, 582, 506]
+"Eastern Worldstone Shard" = [588, 442, 650, 506]
+"Southern Worldstone Shard" = [658, 442, 720, 506]
+"Deep Worldstone Shard" = [727, 442, 789, 506]
+"Northern Worldstone Shard" = [796, 442, 858, 506]
 
-# Slots whose item no sample names yet, by what the slot shows. A tab with any slot here is not
-# stored: move each into its tab's table under the item's name. The statues are the five summon
-# materials (d2data ua1-ua5) and the crystals the five Worldstone Shards (xa1-xa5); which slot
-# holds which is not yet known.
-[unnamed.materials]
-"statue 1" = [520, 292, 582, 420]
-"statue 2" = [588, 292, 650, 420]
-"statue 3" = [658, 292, 720, 420]
-"statue 4" = [727, 292, 789, 420]
-"statue 5" = [796, 292, 858, 420]
-"red crystal 1" = [520, 442, 582, 506]
-"red crystal 2" = [588, 442, 650, 506]
-"red crystal 3" = [658, 442, 720, 506]
-"red crystal 4" = [727, 442, 789, 506]
-"red crystal 5" = [796, 442, 858, 506]
+# A slot whose item no sample names yet goes in [unnamed.<tab>] under what the slot shows; a tab
+# with any such slot is not stored.

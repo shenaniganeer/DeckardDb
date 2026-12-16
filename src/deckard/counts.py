@@ -23,6 +23,8 @@ DIGITS = DATA / "digits.npz"
 WHITE = 230          # every channel at least this is digit ink
 BAND = (23, 2)       # the digits sit between these many rows above the slot's bottom edge
 REACH = 44           # the count is read within this many columns left of the slot's right edge
+PAST = 3             # and this many right of it: the Materials tab's statue and shard counts touch
+                     # or cross the slot's frame
 EDGE = 10            # a count's last digit ends within this many columns of the slot's right edge
 GAP = 9              # at most this many blank columns between two digits of one count
 SLACK = 3            # columns of icon a digit's inked run may reach past the digit
@@ -46,7 +48,7 @@ def unnamed(path: Path = SLOTS) -> dict[str, list[str]]:
 def _band(rgb: np.ndarray, box) -> np.ndarray:
     """The white-ink mask of the strip the slot's count is printed in, right edge last."""
     x0, y0, x1, y1 = box
-    strip = rgb[y1 - BAND[0]:y1 - BAND[1] + 1, max(x0, x1 - REACH):x1 + 1]
+    strip = rgb[y1 - BAND[0]:y1 - BAND[1] + 1, max(x0, x1 - REACH):x1 + PAST + 1]
     return strip.min(axis=2) >= WHITE
 
 
