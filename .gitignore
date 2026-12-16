@@ -11,6 +11,8 @@ deckard_state.tmp
 deckard_status.json
 deckard_status.tmp
 deckard_realm.txt
+deckard_capture.json
+deckard_capture.log
 .venv/
 __pycache__/
 .pytest_cache/
