@@ -28,8 +28,13 @@ shield, a skull helm) or a set item's green tooltip text tints cells outside it.
 the cells under it, keeping their hue, so a hover under a tooltip still shows. Between grids and
 equipment slots, a hover clear of every tooltip wins over one under a tooltip.
 
+The tooltip is looked for only around each hovered grid item (each group of touching hovered
+cells) and hovered equipment slot (`tooltip.near`, docs/tooltip.md). A frame where none is found
+observes no grid cells, since cells under a tooltip not found would read empty. The Gems,
+Materials and Runes tabs show no hover tint, so their frames search the whole screen.
+
 A frameless tooltip whose side lies over empty, near-black cells shows no edge there. With no
-tooltip found and a grid item hovered, the loop asks `tooltip.find` for one directly above or below
+tooltip found and a grid item hovered, the loop asks `tooltip.near` for one directly above or below
 that item with the unseen side mirrored about the item's centre, and files the item only if it
 proves centred under the box (ruling in records/decisions.md; sample shot-47, the Horadric Cube).
 
