@@ -129,3 +129,23 @@ transcripts in `samples/expected/transcripts.json` use this form.
 While a tooltip covers the "Page n / 5" label, the capture loop files the item under the last page
 it read while the stash stayed open on the shared tab. Changing page means clicking the page
 arrows, which leaves the label uncovered, so a page change is always seen.
+
+## The Gems, Materials and Runes tabs are read whole from their slots and printed counts (2026-12-16, User)
+
+Each item type has a fixed slot on these tabs and its count is printed on the slot; the tooltip
+gives no count. One still frame of the tab gives every item and count: the item from the slot's
+position (a slot list confirmed by the user), the count from a small-digit reader trained on the
+sample counts the user checks. No hovering is needed on these tabs.
+
+## The realm and the cells not yet read show on a Capture page in the portal (2026-12-16, User)
+
+The capture loop writes a status file; the portal's Capture page shows whether capture is armed,
+the active character, the realm with a field to change it, and each tab's grid with the cells not
+yet read. The app has no window of its own.
+
+## The hovered item is placed by the game's green cell tint (2026-12-16, User)
+
+The game tints the hovered item's cells green in the stash, inventory, cube and equipment slots;
+occupied cells are tinted blue or red and empty cells are black. The green rectangle gives the
+item's top-left cell, keyed `column,row`, or its equipment slot. Shared stash items belong to the
+account under tab `shared 1` to `shared 5`.

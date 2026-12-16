@@ -8,6 +8,9 @@ samples/
 deckard.db
 deckard_state.md
 deckard_state.tmp
+deckard_status.json
+deckard_status.tmp
+deckard_realm.txt
 .venv/
 __pycache__/
 .pytest_cache/

@@ -72,9 +72,14 @@ Status: open
 - Built: `src/deckard/panels.py` names the stash with its tab and shared page, the character
   sheet, the Horadric Cube and the inventory; `tests/test_panels.py` passes on every sample
   screen; method in `docs/panels.md`.
-- Ahead: the loop itself (hovered cell, tab completeness, store writes, the active character
-  from `deckard.sheet`, the realm the user sets), with the shared page carried as ruled in
-  `records/decisions.md`.
+- Built: `src/deckard/capture.py` (`deckard-capture`) places the hovered item by its green cell
+  tint, stores a grid tab once every occupied cell is read, takes the character from the sheet
+  and the realm from the portal's Capture page; `src/deckard/counts.py` reads the Gems,
+  Materials and Runes tabs from their slots and printed counts. `tests/test_capture.py` places
+  every hovered sample item; method in `docs/capture.md`.
+- Ahead: the user checks the sample counts (draft read by eye, every one reads back), which then
+  go to `samples/expected/counts.json` with a test; the Materials tab's twelve unnamed slots
+  (`[unnamed]` in `src/deckard/data/slots.toml`) need names before that tab is read.
 - Intent: the toggle key arms the loop; anchor pixels detect each panel; a still panel triggers
   one grab.
 - Check: panel detection names the right panel on every fixture screenshot and none on a combat

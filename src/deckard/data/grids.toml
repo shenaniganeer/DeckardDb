@@ -1,0 +1,39 @@
+# Where items sit on a 2560x1440 frame (method: docs/capture.md).
+#
+# A grid is `columns` x `rows` cells, the top-left cell's interior starting at `origin`, one cell
+# every `pitch` pixels, each `size` pixels square.
+# A slot list is one rectangle per item type, [x0, y0, x1, y1], with the item the game keeps there.
+
+[grid.stash]
+origin = [218, 287]
+pitch = 65.333
+size = 60
+columns = 10
+rows = 10
+
+[grid.inventory]
+origin = [1694, 739]
+pitch = 65.333
+size = 60
+columns = 10
+rows = 4
+
+[grid.cube]
+origin = [446, 498]
+pitch = 65.333
+size = 60
+columns = 3
+rows = 4
+
+# Equipment slots, keyed by the slot's name.
+[equipped]
+"right hand" = [1700, 290, 1836, 556]
+helm = [1950, 256, 2086, 392]
+amulet = [2106, 366, 2178, 436]
+"body armor" = [1950, 420, 2086, 625]
+"left hand" = [2200, 290, 2336, 556]
+gloves = [1700, 584, 1836, 716]
+"right ring" = [1860, 644, 1930, 716]
+belt = [1950, 644, 2086, 716]
+"left ring" = [2110, 644, 2180, 716]
+boots = [2200, 584, 2336, 716]

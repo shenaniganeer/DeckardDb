@@ -1,0 +1,51 @@
+# The capture loop
+
+`uv run deckard-capture` runs the loop in `src/deckard/capture.py`. The capture key (settings.toml)
+arms and disarms it. While armed it grabs the D2R window each tick. It reads a frame once two
+grabs in a row match (the image is still), a panel is open, and the frame differs from the last
+one read. `Loop.frame` is the whole of one read, so `tests/test_capture.py` drives it with the
+sample screenshots. Rulings: [records/decisions.md](../records/decisions.md).
+
+## Where an item is
+
+`src/deckard/data/grids.toml` holds the stash, inventory and cube grids and the equipment slots,
+on a 2560x1440 frame. Each cell is judged by a ring of pixels just inside it, because item art
+seldom reaches the edge:
+
+- **Hovered**: enough of the ring is the game's green hover tint. Art can fill most of a cell, so
+  a share of green pixels counts, not the median colour.
+- **Empty**: most of the ring is near black.
+- **Holding an item**: anything else, blue or red tinted, or covered by art.
+
+The hovered cells' top-left one keys the item (`column,row`), or the slot's name for equipment.
+The tooltip darkens the cells under it, keeping their hue, so a hover under a tooltip still
+shows. A set item's green tooltip text looks like a hover, so a hover clear of every tooltip
+wins over one under a tooltip.
+
+## When a tab is stored
+
+For each grid tab, the loop keeps each cell's latest state and the items read so far, each with
+the cells it covers. Cells under a tooltip are left out of that map, since text over them makes
+empty cells look full. An item whose cells later show empty was moved, and drops out. Once every
+cell holding an item has been read, `Store.replace_tab` replaces the stored tab; equipment is
+stored as each slot is read. The status file shows the cells not yet read.
+
+Shared stash items belong to the account under tab `shared 1` to `shared 5`. The page comes from
+the label, or from the last label read while the stash stayed on the shared tab.
+
+## Gems, Materials and Runes
+
+These tabs hold one slot per item type (`src/deckard/data/slots.toml`) with the count printed in
+small white digits at the slot's bottom right; a slot with none shows no count.
+`src/deckard/counts.py` reads every slot no tooltip covers, since a tooltip's darkening would hide
+a count. Once every slot has been seen, the tab is stored. A tab with slots listed under
+`[unnamed]` is not read.
+
+The digits are drawn pure white over the icon. They are matched right to left from the slot's
+corner against templates in `src/deckard/data/digits.npz`, allowing a few pixels of icon showing
+through and a row of shift between slots. A narrow digit fitting inside a wider one (a 1 in the
+upright of a 4) loses to the digit covering the most ink. Rebuild the templates with
+
+    uv run deckard-counts build samples/expected/counts.json samples/references
+
+which fails unless every checked count reads back.

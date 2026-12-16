@@ -25,6 +25,8 @@ deckard-tables = "deckard.tables:main"
 deckard-ask = "deckard.chat:main"
 deckard-panels = "deckard.panels:main"
 deckard-sheet = "deckard.sheet:main"
+deckard-counts = "deckard.counts:main"
+deckard-capture = "deckard.capture:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
