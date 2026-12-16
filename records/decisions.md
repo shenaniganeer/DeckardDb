@@ -275,7 +275,11 @@ picked on the page holds until the game shows another.
 
 When the game returns to the character selection screen, known by its Options to Exit buttons,
 the loop forgets the character, so the Capture page drops its equipment, inventory and personal
-stash and shows only the shared tabs until a character sheet names the next one.
+stash and shows only the shared tabs. There the loop reads the highlighted entry of the character
+list (framed in gold), and the character it names is played once the game leaves the screen. The
+character sheet still names the character, and overrides the list, so capture started while a
+character is already played works as before. The rest of the list is not read: it scrolls, so
+it never shows every character.
 
 ## A two-handed weapon fills both hands of its set (2026-12-16, User)
 

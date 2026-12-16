@@ -251,6 +251,10 @@ class Loop:
         self.character: str | None = None
         self.page: int | None = None
         self.shown: dict | None = None          # the stash tab and page last seen on screen
+        # At character selection, the highlighted entry's rows (() for none), else None; and the
+        # character highlighted there, played once the game leaves it.
+        self.at_menu: tuple | None = None
+        self.selected: str | None = None
         self.tabs: dict[tuple, Tab | Fixed] = {}
         self.seed()
         self.armed = False
@@ -296,13 +300,28 @@ class Loop:
     def account(self) -> str | None:
         return _setting(self.account_path)
 
-    def leave(self):
+    def menu(self, rgb: np.ndarray):
         """At character selection: no character is played, so the status shows only the shared
-        tabs (records/decisions.md, "Character selection clears the character")."""
-        if self.character is None and self.shown is None:
+        tabs; the highlighted character is read, to be played once the game leaves the screen
+        (records/decisions.md, "Character selection clears the character")."""
+        rows = sheet.highlighted(rgb) or ()
+        if rows == self.at_menu:
             return
+        self.at_menu = rows
         self.character = self.page = self.shown = None
-        self.message = "At character selection."
+        try:
+            self.selected = sheet.selected(rgb).name
+            self.message = f"At character selection: {self.selected}."
+        except sheet.SheetError as e:
+            self.selected = None
+            self.message = f"At character selection; the highlighted character is not read: {e}"
+        self.write_status()
+
+    def enter(self):
+        """The game has left character selection with the character last highlighted there."""
+        self.at_menu = None
+        self.character = self.selected
+        self.message = ""
         self.write_status()
 
     def frame(self, rgb: np.ndarray):
@@ -318,8 +337,10 @@ class Loop:
             return f"the game is {rgb.shape[1]}x{rgb.shape[0]}; capture reads 2560x1440 only"
         p = panels.detect(rgb, self.anchors)
         if p.menu:
-            self.leave()
-            return "At character selection."
+            self.menu(rgb)
+            return self.message
+        if self.at_menu is not None:
+            self.enter()
         if p.left == "stash":
             self.shown = {"tab": p.tab, "page": p.page}
         if p.left == "character":
@@ -618,9 +639,11 @@ def run(loop: Loop, title: str, key) -> None:
             except ValueError:
                 p = panels.Panels()
             if p.menu:
-                loop.leave()
+                loop.menu(rgb)
                 prev = done = None
                 continue
+            if loop.at_menu is not None:
+                loop.enter()
             if p == panels.Panels():
                 prev = None                             # nothing open: nothing to read
                 continue
