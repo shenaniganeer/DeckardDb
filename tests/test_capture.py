@@ -142,6 +142,12 @@ def test_an_empty_equipment_slot_is_seen_empty(samples, tmp_path):
     assert worn.empty == {*capture.load_layout()[1]} - {"right hand", "left hand"} | {"left hand I"}
     assert not worn.items
     assert key not in store.tabs()
+    # A weapon swap changes no grid cell; with nothing hovered, a shown hand that reads empty but
+    # is not known empty still has the frame searched and observed.
+    rgb = np.asarray(Image.open(samples / "screens" / "shot-33.png").convert("RGB"))
+    assert not loop._unseen_bare(rgb, key)
+    worn.empty.discard("left hand I")
+    assert loop._unseen_bare(rgb, key)
     store.close()
 
 
