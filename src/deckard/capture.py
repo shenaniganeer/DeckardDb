@@ -408,6 +408,10 @@ class Loop:
             if not items and not search:
                 search = any(self.tabs[k].cells.get(c) != v
                              for k, _ in views for c, v in seen[k].items())
+            # So too while an equipment slot reads empty but is not known empty, as after a
+            # weapon swap shows the other set's hands.
+            if not items and not search and p.right == "inventory":
+                search = self._unseen_bare(rgb, (*where, self.character, "equipped", ""))
             if not items and search:
                 tips = tooltip.find(rgb, self.references)
                 observe = not tips
@@ -491,6 +495,20 @@ class Loop:
         x0, y0, x1, y1 = box
         empty = self.references["inventory"][y0:y1, x0:x1]
         return float(np.abs(rgb[y0:y1, x0:x1].astype(np.float32).mean(2) - empty).mean()) < BARE
+
+    def _unseen_bare(self, rgb, key) -> bool:
+        """Whether an equipment slot, a hand under the active weapon set, reads empty but is not
+        known empty. Called with nothing hovered, so no tooltip covers the set tabs."""
+        worn = self.tabs.get(key)
+        active = weapon_set(rgb, self.sets, lambda box: False)
+        for name, box in self.equipped.items():
+            if name in self.sets:
+                if active is None:
+                    continue
+                name = f"{name} {active}"
+            if self._bare(rgb, box) and (worn is None or name not in worn.empty):
+                return True
+        return False
 
     def _unequip(self, key, worn: Worn, slot: str):
         """Records the slot as seen empty, dropping a stored item that was there."""
