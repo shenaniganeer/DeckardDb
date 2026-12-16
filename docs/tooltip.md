@@ -41,6 +41,28 @@ The comparison relies on the fixed art around them.
 
 A frameless box that overlaps a framed one is the same tooltip, and only the framed one is kept.
 
+## Around the hovered item
+
+The capture loop looks for a tooltip only around the hovered items (`tooltip.near`; ruling in
+`records/decisions.md`, "The tooltip is looked for only around the hovered item"). The game places
+a tooltip spanning its item's centre column, in one of three places:
+
+- **below**: its top within 8 px inside or 6 px outside the item's bottom;
+- **above**: its bottom likewise at the item's top;
+- **pushed**: its bottom at the screen's bottom edge and its top above the item's bottom, when it
+  fits neither below nor above (belts, gloves and tall items low in the stash).
+
+For each place in turn, five rows 10 px inside the tooltip's near side hold no text, so against
+the reference they show darkened art where a tooltip lies. Where some does around the item's
+centre column, a walk outward 48 px at a time stops at the first stretch where unchanged art
+outweighs darkened; art the reference cannot compare is walked over. The window is those columns
+plus 64 px, over the rows on the tooltip's side of the item (every row for a pushed one). The
+framed search runs over the window's rows at full width, since a framed tooltip's darkening can
+fall short of its frame, and the frameless search inside the window. Screen-edge tests use the
+frame's edges. A box is kept only when it sits as the window's place says, since a window cuts a
+tooltip placed otherwise. A find takes ~0.1-0.2 s, a pushed tooltip up to ~0.8 s, where the
+whole frame took ~1.4 s.
+
 # Reading a tooltip
 
 `src/deckard/parser.py` reads a tooltip's box into coloured lines by matching the game font's

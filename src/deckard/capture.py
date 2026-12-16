@@ -121,6 +121,25 @@ def hovered(seen: dict[tuple[int, int], str]) -> set[tuple[int, int]]:
     return {k for k, v in seen.items() if v == "h"}
 
 
+def _groups(grid: Grid, cells_: set[tuple[int, int]]) -> list[tuple[int, int, int, int]]:
+    """The pixel box of each group of touching (8-connected) cells. A set item's green text tints
+    cells under its tooltip apart from the item, so each group is a separate hovered item."""
+    left, out = set(cells_), []
+    while left:
+        stack = [left.pop()]
+        group = set(stack)
+        while stack:
+            c, r = stack.pop()
+            for k in [(c + i, r + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if k in left:
+                    left.remove(k)
+                    group.add(k)
+                    stack.append(k)
+        out.append((grid.box(min(c for c, _ in group), 0)[0], grid.box(0, min(r for _, r in group))[1],
+                    grid.box(max(c for c, _ in group), 0)[2], grid.box(0, max(r for _, r in group))[3]))
+    return out
+
+
 def _beside(rgb: np.ndarray, grids: list[Grid]) -> tuple[int, int, int, int] | None:
     """The pixel box spanning the hovered cells, when exactly one of `grids` shows any."""
     shown = [(grid, hovered(cells(rgb, grid))) for grid in grids]
@@ -276,14 +295,15 @@ class Loop:
         if account is None or realm is None:
             return "Set the account and realm on the Capture page."
         where = (account, realm)
-        tips = tooltip.find(rgb, self.references)
-        covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
+        tips = None                                 # from the whole frame, when searched there
         views = []                                  # (tab key, grid) shown in this frame
         if p.left == "stash" and p.tab in self.slots:
             if self.unnamed.get(p.tab):
                 return (f"The {p.tab} tab is not read until its slots are named: "
                         + ", ".join(self.unnamed[p.tab]) + " (src/deckard/data/slots.toml).")
-            self._fixed(rgb, where, p.tab, covered)
+            # These tabs show no hover tint, so their tooltip is looked for over the whole frame.
+            tips = tooltip.find(rgb, self.references)
+            self._fixed(rgb, where, p.tab, [(t.left, t.top, t.right, t.bottom) for t in tips])
         elif p.left == "stash":
             if p.tab == "shared" and self.page is None:
                 return "Turn a shared stash page so its label shows."
@@ -296,15 +316,27 @@ class Loop:
             views.append(((*where, self.character, "inventory", ""), self.grids["inventory"]))
         if any(k[2] is None for k, _ in views):
             return "Open the character sheet so capture knows the character."
-        # A tooltip side over empty cells shows nothing; with no tooltip found, one beside the
-        # hovered grid item is looked for with that side mirrored (records/decisions.md, "A
-        # tooltip side that cannot be seen is mirrored about the hovered item").
+        seen = {key: cells(rgb, grid) for key, grid in views}
+        # The tooltip is looked for only around the hovered grid items and equipment slots
+        # (records/decisions.md, "The tooltip is looked for only around the hovered item"); a
+        # frame where none is found observes no grid cells, since cells under a tooltip not found
+        # would read empty.
+        observe = tips is not None
         beside = None
-        if not tips:
-            beside = _beside(rgb, [grid for _, grid in views])
-            if beside is not None:
-                tips = tooltip.find(rgb, self.references, beside=beside)
-                covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
+        if tips is None:
+            items = [box for key, grid in views for box in _groups(grid, hovered(seen[key]))]
+            if p.right == "inventory":
+                items += [box for box in self.equipped.values() if _tint(rgb, box) == "h"]
+            tips = tooltip.near(rgb, self.references, items) if items else []
+            # A tooltip side over empty cells shows nothing; with no tooltip found, one beside the
+            # hovered grid item is looked for with that side mirrored (records/decisions.md, "A
+            # tooltip side that cannot be seen is mirrored about the hovered item").
+            if not tips:
+                beside = _beside(rgb, [grid for _, grid in views])
+                if beside is not None:
+                    tips = tooltip.near(rgb, self.references, [beside], mirrored=True)
+            observe = bool(tips)
+        covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
         # A tooltip's text and darkening make the cells under it unreliable as empty or not; the
         # hover's green shows through, but so does a set item's green text, so a hover seen clear
         # of every tooltip wins over one seen under a tooltip.
@@ -312,11 +344,11 @@ class Loop:
         under = lambda box: max((_share(box, b) for b in covered), default=0) >= UNDER
         found = []                                  # (under a tooltip, tab key, tab, grid or slot)
         for key, grid in views:
-            seen = cells(rgb, grid)
             tab = self.tabs.setdefault(key, Tab())
-            tab.observe({k: v for k, v in seen.items() if not touched(grid.box(*k))})
+            if observe:
+                tab.observe({k: v for k, v in seen[key].items() if not touched(grid.box(*k))})
             for hid in (True, False):
-                if any(under(grid.box(*k)) == hid for k in hovered(seen)):
+                if any(under(grid.box(*k)) == hid for k in hovered(seen[key])):
                     found.append((hid, key, tab, grid))
         no_set = False                              # a hand slot hovered while the set is unknown
         if p.right == "inventory":

@@ -57,13 +57,53 @@ def find(rgb: np.ndarray, references: dict[str, np.ndarray] | None = None,
     framed = _framed(rgb)
     if references is None:
         return framed
+    R = _reference(rgb, references)
     out = list(framed)
-    for l, t, r, b in _frameless(rgb, references):
+    for l, t, r, b in _frameless(rgb, R):
         if not any(l <= f.right and f.left <= r and t <= f.bottom and f.top <= b for f in framed):
             out.append(Tooltip(l, t, r, b, b))
     if not out and beside is not None:
-        out = [Tooltip(l, t, r, b, b) for l, t, r, b in _frameless(rgb, references, beside)]
+        out = [Tooltip(l, t, r, b, b) for l, t, r, b in _frameless(rgb, R, beside)]
     return out
+
+
+def near(rgb: np.ndarray, references: dict[str, np.ndarray],
+         items: list[tuple[int, int, int, int]], mirrored: bool = False) -> list[Tooltip]:
+    """Tooltips placed at one of the hovered items `items` (pixel boxes), looked for only around
+    them (records/decisions.md, "The tooltip is looked for only around the hovered item"): a
+    tooltip spans its item's centre column and lies directly below or above it, or, pushed up by
+    the screen's bottom edge, reaches that edge over the item. Framed ones first, then frameless
+    ones; with `mirrored`, only a frameless one with one side mirrored about an item, as `find`
+    gives with `beside` (method: docs/tooltip.md)."""
+    H = rgb.shape[0]
+    R = _reference(rgb, references)
+    found: list[Tooltip] = []
+    for item in items:
+        for side, (x0, y0, x1, y1) in _windows(rgb, R, item):
+            if mirrored:
+                if side != "pushed":
+                    found += [Tooltip(l, t, r, b, b)
+                              for l, t, r, b in _frameless(rgb, R, item, (x0, y0, x1, y1))]
+            else:
+                # A framed tooltip's darkening differs from a frameless one's, so the span read
+                # may fall short of it: its frame is looked for across the window's full rows.
+                found += [f for f in (Tooltip(f.left, f.top + y0, f.right, f.bottom + y0,
+                                              f.body_bottom + y0)
+                                      for f in _framed(rgb[y0:y1 + 1]))
+                          if _placed((f.left, f.top, f.right, f.bottom), item, side, H)]
+                if not found:
+                    found += [Tooltip(l, t, r, b, b)
+                              for l, t, r, b in _frameless(rgb, R, window=(x0, y0, x1, y1))
+                              if _placed((l, t, r, b), item, side, H)]
+            if found:
+                break
+    keep = []
+    for f in found:
+        box = (f.left, f.top, f.right, f.bottom)
+        if not any(max(abs(x - y) for x, y in zip(box, (k.left, k.top, k.right, k.bottom))) <= NEAR
+                   for k in keep):
+            keep.append(f)
+    return keep
 
 
 def load_references(folder: Path) -> dict[str, np.ndarray]:
@@ -124,10 +164,73 @@ SNAP, SNAP_MIN = 4, 20         # px a side may move to the reference's edge; com
 GAP = (1, 6)                   # px between a tooltip and the grid item it sits directly above or below
 CLEAR = 8                      # px a mirrored tooltip's sides keep from the frame's left and right edge
 AT_EDGE = 4                    # px from the frame's left or right edge: a side pushed against it
+PLACE = (-8, 6)                # px a tooltip's near side lies inside (-) or outside (+) its item's edge
+INSET = 10                     # px inside a tooltip's near side: rows with no text, read for its span
+SPAN_MIN = 10                  # darkened px around the item's centre column that show a tooltip there
+MARGIN = 64                    # px a search window reaches beyond the span read and the item's edge
 
 
 def _brightness(rgb: np.ndarray) -> np.ndarray:
     return rgb.astype(np.float32).mean(2)
+
+
+def _reference(rgb: np.ndarray, references: dict[str, np.ndarray]) -> np.ndarray:
+    """The reference panel the frame matches most, counted on every fourth pixel."""
+    shape = next(iter(references.values())).shape
+    if rgb.shape[:2] != shape:
+        raise ValueError(f"frame is {rgb.shape[1]}x{rgb.shape[0]}; references are "
+                         f"{shape[1]}x{shape[0]}")
+    Ls = _brightness(rgb[::4, ::4])
+
+    def same(R):
+        Rs = R[::4, ::4]
+        return int(((Rs >= REF_MIN) & (np.abs(Ls / np.maximum(Rs, 1) - 1) < SAME)).sum())
+
+    return max(references.values(), key=same)
+
+
+def _placed(box, item, side, H) -> bool:
+    """Whether a tooltip box sits at the hovered item `item` as `side` places it: it spans the
+    item's centre column, and its top lies at the item's bottom ("below"), its bottom at the
+    item's top ("above"), or its bottom at the screen's bottom edge with its top above the item's
+    bottom ("pushed"). A window cuts a tooltip of another side, so only its own side counts."""
+    l, t, r, b = box
+    x0, y0, x1, y1 = item
+    return l <= (x0 + x1) // 2 <= r and {
+        "below": PLACE[0] <= t - y1 <= PLACE[1],
+        "above": PLACE[0] <= y0 - b <= PLACE[1],
+        "pushed": b >= H - 1 - AT_EDGE and t <= y1}[side]
+
+
+def _windows(rgb: np.ndarray, R: np.ndarray, item):
+    """(side, window) for each placement of a tooltip at `item` the frame shows darkening for:
+    "below", "above" or "pushed" (up from the screen's bottom edge). The window spans the columns
+    a few text-free rows just inside the tooltip's near side show darkened, and the rows on the
+    tooltip's side of the item."""
+    H, W = rgb.shape[:2]
+    x0, y0, x1, y1 = item
+    cx = (x0 + x1) // 2
+    for side, y, rows in (("below", y1 + INSET, (y1 - MARGIN, H - 1)),
+                          ("above", y0 - INSET, (0, y0 + MARGIN)),
+                          ("pushed", H - 1 - AT_EDGE - INSET, (0, H - 1))):
+        if not 2 <= y < H - 2:
+            continue
+        q = _brightness(rgb[y - 2:y + 3]) / np.maximum(R[y - 2:y + 3], 1)
+        comparable = R[y - 2:y + 3] >= REF_MIN
+        d = (comparable & (q >= DARK_LO) & (q <= DARK_HI)).sum(0)
+        u = (comparable & (np.abs(q - 1) < SAME)).sum(0)
+        a, z = max(cx - WIN, 0), min(cx + WIN, W)
+        if d[a:z].sum() < SPAN_MIN or d[a:z].sum() < 3 * u[a:z].sum():
+            continue
+        # Walk out a window at a time until unchanged art outweighs darkened; art the reference
+        # cannot compare (empty cells, item art) says nothing and is walked over.
+        out = lambda a, z: u[a:z].sum() >= WIN_MATCH and u[a:z].sum() > d[a:z].sum()
+        while a > 0 and not out(max(a - WIN, 0), a):
+            a -= WIN
+        while z < W and not out(z, z + WIN):
+            z += WIN
+        yield side, (max(a - WIN - MARGIN, 0), max(rows[0], 0),
+                     min(z + WIN + MARGIN, W) - 1, min(rows[1], H - 1))
 
 
 def _integral(a: np.ndarray) -> np.ndarray:
@@ -197,20 +300,16 @@ def _edges(view: np.ndarray, flip: bool) -> _Edges:
                   np.array([runs[k][-1][1] for k in lines], np.int64), cm, cc, view.shape[1], flip)
 
 
-def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
-               beside: tuple[int, int, int, int] | None = None) -> list[tuple[int, int, int, int]]:
-    """Frameless tooltip boxes; given `beside`, only boxes with one side mirrored (see `find`)."""
-    L = _brightness(rgb)
-    shape = next(iter(references.values())).shape
-    if L.shape != shape:
-        raise ValueError(f"frame is {L.shape[1]}x{L.shape[0]}; references are {shape[1]}x{shape[0]}")
-
-    # The reference is the panel the frame matches most, counted on every fourth pixel.
-    def same(R, step):
-        Rs, Ls = R[::step, ::step], L[::step, ::step]
-        return (Rs >= REF_MIN) & (np.abs(Ls / np.maximum(Rs, 1) - 1) < SAME)
-
-    R = max(references.values(), key=lambda R: int(same(R, 4).sum()))
+def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int] | None = None,
+               window: tuple[int, int, int, int] | None = None) -> list[tuple[int, int, int, int]]:
+    """Frameless tooltip boxes against the reference panel `R`, in frame coordinates, looked for
+    inside `window` (x0, y0, x1, y1) or the whole frame; given `beside`, only boxes with one side
+    mirrored (see `find`). Screen-edge tests use the whole frame's edges."""
+    Wf = rgb.shape[1]
+    ox, oy, x1, y1 = window or (0, 0, Wf - 1, rgb.shape[0] - 1)
+    L = _brightness(rgb[oy:y1 + 1, ox:x1 + 1])
+    R = R[oy:y1 + 1, ox:x1 + 1]
+    lo_x, hi_x = AT_EDGE - ox, Wf - 1 - AT_EDGE - ox    # the screen's edge bands, in window columns
     q = L / np.maximum(R, 1)
     comparable = R >= REF_MIN
     D = comparable & (q >= DARK_LO) & (q <= DARK_HI)
@@ -257,17 +356,19 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
         bottom pass `strips_ok`, and (with `sides`) the left and right pass it, or, for the side
         across from one at the screen's edge, `darkening_ends`."""
         di, ui = _rect(sD, l, t, r, b), _rect(sU, l, t, r, b)
-        W = sD.shape[1] - 1
         return ((di + ui >= MIN_CMP) & (di >= INSIDE_DARK * (di + ui))
-                & (not sides or (left_ok(l, t, b, r >= W - 1 - AT_EDGE)
-                                 & right_ok(r, t, b, l <= AT_EDGE)))
+                & (not sides or (left_ok(l, t, b, r >= hi_x)
+                                 & right_ok(r, t, b, l <= lo_x)))
                 & strips_ok((l, t, r, t + BAND - 1), (l, t - BAND, r, t - 1))
                 & strips_ok((l, b - BAND + 1, r, b), (l, b + 1, r, b + BAND)))
 
+    shift = lambda boxes: [(l + ox, t + oy, r + ox, b + oy) for l, t, r, b in boxes]
     if beside is not None:
-        return _mirrored(L.shape[1], beside, left, right, top, bottom, bottom_by_reference, boxes_ok)
+        bx0, by0, bx1, by1 = beside
+        return shift(_mirrored((CLEAR - ox, Wf - 1 - CLEAR - ox),
+                               (bx0 - ox, by0 - oy, bx1 - ox, by1 - oy),
+                               left, right, top, bottom, bottom_by_reference, boxes_ok))
 
-    W = L.shape[1]
     found = []
     # Per left line, every right line at once: [right line, top or bottom line] masks.
     tl, bl = top.lines[None, :], bottom.lines[None, :]
@@ -294,9 +395,9 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
         R, T, B, el, er = (np.concatenate(a) for a in zip(*cand))
         # A tooltip pushed against the screen edge: its far side may pass on the reference alone.
         sides = el & er
-        if (need := er & ~el & (R >= W - 1 - AT_EDGE)).any():
+        if (need := er & ~el & (R >= hi_x)).any():
             sides[need] = left_ok(xl, T[need], B[need])
-        if xl <= AT_EDGE and (need := el & ~er).any():
+        if xl <= lo_x and (need := el & ~er).any():
             sides[need] = right_ok(R[need], T[need], B[need])
         R, T, B = R[sides], T[sides], B[sides]
         if not len(R):
@@ -308,21 +409,22 @@ def _frameless(rgb: np.ndarray, references: dict[str, np.ndarray],
     for box in sorted(found, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True):
         if not any(max(abs(x - y) for x, y in zip(box, k)) <= NEAR for k in keep):
             keep.append(box)
-    return [_snap(D, U, box) for box in keep]
+    return shift(_snap(D, U, box) for box in keep)
 
 
-def _mirrored(W, beside, left, right, top, bottom, bottom_by_reference, boxes_ok):
+def _mirrored(clear, beside, left, right, top, bottom, bottom_by_reference, boxes_ok):
     """The box directly above or below the item `beside` whose one seen side, mirrored about the
     item's centre, gives the other: the top, bottom and seen side are darkening edges, and the
     interior, top and bottom pass `boxes_ok`. The side strips are not checked: the mirrored side
     has nothing to see, and the seen side often lies over the game world, where the reference
-    panel's scene differs; the darkening across the seen side's edge proves it."""
+    panel's scene differs; the darkening across the seen side's edge proves it. Both sides lie
+    within `clear`, the columns CLEAR px inside the frame's edges."""
     x0, y0, x1, y1 = beside
     found = {}                  # box -> edge matches along its seen side
     for seen, mirror in ((left, lambda v: (v, x0 + x1 - v)), (right, lambda v: (x0 + x1 - v, v))):
         for v in seen.lines:
             l, r = mirror(int(v))
-            if r - l < MIN_SIDE or l < CLEAR or r > W - 1 - CLEAR:
+            if r - l < MIN_SIDE or l < clear[0] or r > clear[1]:
                 continue
             tops = [int(t) for t in top.lines if top.ok(t, l, r)]
             bottoms = [int(b) for b in bottom.lines

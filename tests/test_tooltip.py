@@ -30,6 +30,24 @@ def test_a_side_over_empty_cells_is_mirrored_about_the_hovered_item(samples):
     assert tooltip.find(rgb, refs) == []
     assert tooltip.find(rgb, refs, beside=(1694, 870, 1818, 994)) == \
         [tooltip.Tooltip(1570, 779, 1942, 866, 866)]
+    assert tooltip.near(rgb, refs, [(1694, 870, 1818, 994)]) == []
+    assert tooltip.near(rgb, refs, [(1694, 870, 1818, 994)], mirrored=True) == \
+        [tooltip.Tooltip(1570, 779, 1942, 866, 866)]
+
+
+def test_a_tooltip_is_found_around_its_hovered_item(samples):
+    """Below the item (shot 23, Grief in the right hand, framed), above it (shot 22, stash
+    shared 1 8,5), and pushed up by the screen's bottom edge over the item (shot 15, the belt).
+    Around an item it does not sit at (shot 23's boots slot), nothing is found."""
+    refs = tooltip.load_references(samples / "references")
+    shot = lambda n: np.asarray(Image.open(samples / "screens" / f"{n}.png").convert("RGB"))
+    assert tooltip.near(shot("shot-23"), refs, [(1700, 290, 1836, 556)]) == \
+        [tooltip.Tooltip(1287, 553, 2248, 1413, 1325)]
+    assert tooltip.near(shot("shot-22"), refs, [(741, 614, 800, 673)]) == \
+        [tooltip.Tooltip(408, 327, 1135, 611, 487)]
+    assert tooltip.near(shot("shot-15"), refs, [(1950, 644, 2086, 716)]) == \
+        [tooltip.Tooltip(1745, 577, 2291, 1437, 1349)]
+    assert tooltip.near(shot("shot-23"), refs, [(2200, 584, 2336, 716)]) == []
 
 
 def test_no_frame_no_tooltip():
