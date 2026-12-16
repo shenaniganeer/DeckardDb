@@ -44,6 +44,9 @@ PLACED = {
     "shot-45": "Immortal King's Detail, stash personal 6,7",
     "shot-46": "Jewel of Fervor, stash shared 1 7,7",
     "shot-47": "Horadric Cube, inventory 0,2",      # tooltip's right side mirrored
+    # Shot 48 is on shared page 5, but its tooltip covers the page label, so it goes under the
+    # last page read, shot 46's page 1.
+    "shot-48": "Djinn Slayer, stash shared 1 2,3",
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}

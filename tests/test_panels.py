@@ -7,7 +7,7 @@ from deckard import panels
 # What each sample screen shows, checked by eye: left panel and stash tab, shared stash page where
 # its label is uncovered, right panel. shot-42 has no panel open.
 STASH = {"gems": "01 02 03 26 27 28", "runes": "29 30 31", "personal": "33 34 36 40 45",
-         "shared": "04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 32 41 46 47"}
+         "shared": "04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 32 41 46 47 48"}
 PAGE = {1: "07 08 09 10 11 12 13 15 16 17 22 23 24 32 41 46 47", 3: "06 18 19 20 21"}
 CHARACTER = "37 38"
 INVENTORY_ONLY = "35 39 43 44"

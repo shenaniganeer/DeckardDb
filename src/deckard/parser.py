@@ -332,6 +332,11 @@ def learn(lines) -> list[Glyph]:
         ink = cls >= 0
         d = np.diff(np.concatenate(([0], ink.any(0).astype(np.int8), [0])))
         st, en = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        # A piece more than APART from the rest of the line is art, as in _trim.
+        while len(st) > 1 and st[-1] - en[-2] > APART:
+            st, en = st[:-1], en[:-1]
+        while len(st) > 1 and st[1] - en[0] > APART:
+            st, en = st[1:], en[1:]
         if len(st) == len(chars):
             for ch, s, e in zip(chars, st, en):
                 add(ch, ink[:, s:e])
