@@ -4,6 +4,7 @@
 records/docket/INDEX.md
 docket.html
 samples/
+.env
 deckard.db
 deckard_state.md
 deckard_state.tmp

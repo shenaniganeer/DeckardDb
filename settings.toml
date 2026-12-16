@@ -8,3 +8,8 @@ window-title = "Diablo II: Resurrected"
 # The capture key. D2R also receives it, so it must be unbound in the game.
 # Names follow pynput's Key members: scroll_lock, pause, ...
 capture = "scroll_lock"
+
+[chat]
+# The Gemini model the chat page asks. This alias follows each new Flash release, the model the
+# Gemini app uses by default.
+model = "gemini-flash-latest"

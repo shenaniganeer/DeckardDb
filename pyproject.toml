@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Reads Diablo II: Resurrected panels from the screen and keeps an item database."
 requires-python = ">=3.11"
 dependencies = [
+    "google-genai>=1",
     "mss>=9",
     "numpy>=2",
     "pillow>=11",
@@ -14,6 +15,7 @@ dependencies = [
 deckard-snap = "deckard.snap:main"
 deckard-glyphs = "deckard.parser:main"
 deckard-tables = "deckard.tables:main"
+deckard-ask = "deckard.chat:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
