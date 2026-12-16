@@ -356,8 +356,12 @@ class Loop:
 
     def status(self) -> dict:
         tabs = []
+        account_now, realm_now = self.account(), self.realm()
         for key, tab in sorted(self.tabs.items(), key=lambda kv: [str(x) for x in kv[0]]):
             account, realm, owner, container, name = key
+            # Only the account's shared tabs and the active character's own, once the sheet names it.
+            if (account, realm) != (account_now, realm_now) or owner not in ("", self.character):
+                continue
             row = {"account": account, "realm": realm, "character": owner, "container": container,
                    "tab": name}
             if isinstance(tab, Worn):

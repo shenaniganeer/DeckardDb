@@ -96,11 +96,21 @@ def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
     loop._flush(key, grid)
     state = (tmp_path / "state.md").read_text(encoding="utf-8")
     assert "Raven Frost" not in state and "|1,0|Dwarf Star|" in state
-    # A loop started later begins with the stored tab read.
-    again = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")
+    # A loop started later begins with the stored tabs read, and shows the account's shared tabs
+    # and, once the sheet names the character, that character's own.
+    for where in [("Online SC", "HROTHGAR", "personal"), ("Online SC", "OTHER", "personal"),
+                  ("Offline", "", "shared 1")]:
+        store.replace_tab("Acct", where[0], where[1], "stash", where[2], {"0,0": (ring, 1)})
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    again = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json",
+                         tmp_path / "account.txt")
     row, = again.status()["tabs"]
     assert row["stored"] and row["tab"] == "shared 2"
     assert row["grid"][0] == "er" + "e" * 8 and "u" not in "".join(row["grid"])
+    again.character = "HROTHGAR"
+    assert [(t["character"], t["tab"]) for t in again.status()["tabs"]] == \
+        [("", "shared 2"), ("HROTHGAR", "personal")]
     store.close()
 
 

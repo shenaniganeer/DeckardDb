@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -116,9 +117,29 @@ def _set(body) -> str | None:
     return None
 
 
+WAIT_S = 25         # longest a status request is held waiting for a change
+WAIT_TICK_S = 0.1   # how often a held request looks for one
+
+
+def _version() -> str:
+    """Changes whenever the status, account, realm or started-process file is written."""
+    def stamp(path):
+        try:
+            return path.stat().st_mtime_ns
+        except FileNotFoundError:
+            return 0
+    return ".".join(str(stamp(p)) for p in (STATUS, ACCOUNT, REALM, RUN))
+
+
 def capture(handler, body):
     """Starts or stops the capture loop on `action`, sets the account and realm when given, and
-    answers the capture loop's status file with whether this page's loop runs."""
+    answers the capture loop's status file with whether this page's loop runs. A body with `wait`,
+    the version the page last drew, is held until the version differs or WAIT_S passes, so the
+    page redraws when something changes rather than on a timer."""
+    if "wait" in body:
+        end = time.monotonic() + WAIT_S
+        while _version() == body["wait"] and time.monotonic() < end:
+            time.sleep(WAIT_TICK_S)
     action = body.get("action")
     if action in ("start", "stop"):
         error = _start() if action == "start" else _stop()
@@ -133,6 +154,7 @@ def capture(handler, body):
         reply = {"armed": False, "tabs": []}
     reply["account"], reply["realm"], reply["realms"] = _read(ACCOUNT), _read(REALM), REALMS
     reply["running"] = "page" if _running() else "elsewhere" if _loop_pid() else None
+    reply["version"] = _version()
     if action in ("start", "stop"):
         return reply, f"capture: {action}"
     if "account" in body or "realm" in body:
