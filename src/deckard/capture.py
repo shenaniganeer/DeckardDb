@@ -1,0 +1,361 @@
+"""The armed capture loop: while the capture key has armed it, each still frame with a panel open is
+read once. The hovered item is placed by the game's green tint of its cells; a stash tab, the
+inventory or the cube is written to the store once every occupied cell has been read, and the
+Gems, Materials and Runes tabs once every slot's count has been seen (records/decisions.md;
+method: docs/capture.md).
+
+    uv run deckard-capture
+
+The Capture page in the portal shows `deckard_status.json`, which this loop writes, and sets the
+realm in `deckard_realm.txt`, which it reads.
+"""
+
+import json
+import sys
+import time
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from deckard import counts, item, panels, parser, settings, sheet, tooltip, window
+from deckard.settings import ROOT
+from deckard.store import Place, Store
+
+GRIDS = Path(__file__).parent / "data" / "grids.toml"
+STATUS = ROOT / "deckard_status.json"
+REALM = ROOT / "deckard_realm.txt"
+REFERENCES = ROOT / "samples" / "references"
+TICK_S = 0.25
+STILL = 1.0          # mean abs difference between two grabs, per channel, below which the image is still
+STEP = 8             # every STEP-th pixel is compared for stillness
+# Cell ring pixels (a 4 px ring inside the cell), per channel.
+EMPTY_MAX = 35       # every channel at most this: an empty cell's pixel
+DARK_SHARE = 0.6     # an empty cell's ring is at least this share empty pixels
+GREEN_MIN = 30       # a hover-tinted pixel's green is at least this
+TINT = 1.6           # and at least this many times its red and its blue
+GREEN_SHARE = 0.15   # a hovered cell's ring is at least this share tinted pixels
+UNDER = 0.5          # a cell or slot at least this share inside a tooltip's box is under it
+
+
+@dataclass(frozen=True)
+class Grid:
+    origin: tuple[float, float]
+    pitch: float
+    size: int
+    columns: int
+    rows: int
+
+    def box(self, c: int, r: int) -> tuple[int, int, int, int]:
+        x, y = round(self.origin[0] + c * self.pitch), round(self.origin[1] + r * self.pitch)
+        return x, y, x + self.size - 1, y + self.size - 1
+
+
+def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple]]:
+    """The item grids by container, and the equipment slots by name."""
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    grids = {k: Grid(tuple(v["origin"]), v["pitch"], v["size"], v["columns"], v["rows"])
+             for k, v in data["grid"].items()}
+    return grids, {k: tuple(v) for k, v in data["equipped"].items()}
+
+
+def _tint(rgb: np.ndarray, box) -> str:
+    """"e" empty, "h" hovered (green), "o" holding an item, from a ring just inside the box: the
+    item's art may fill most of it, so a share of green pixels marks the hover. A tooltip over the
+    cell darkens it by about half and keeps its hue, so a covered cell reads the same."""
+    x0, y0, x1, y1 = box
+    cell = rgb[y0 + 3:y1 - 2, x0 + 3:x1 - 2].astype(np.int16)
+    ring = np.concatenate([cell[:4].reshape(-1, 3), cell[-4:].reshape(-1, 3),
+                           cell[:, :4].reshape(-1, 3), cell[:, -4:].reshape(-1, 3)])
+    r, g, b = ring[:, 0], ring[:, 1], ring[:, 2]
+    if np.mean((g >= GREEN_MIN) & (g >= TINT * np.maximum(r, b))) >= GREEN_SHARE:
+        return "h"
+    if np.mean(ring.max(axis=1) <= EMPTY_MAX) >= DARK_SHARE:
+        return "e"
+    return "o"
+
+
+def _share(box, other) -> float:
+    """The share of `box`'s area inside `other`."""
+    w = min(box[2], other[2]) - max(box[0], other[0]) + 1
+    h = min(box[3], other[3]) - max(box[1], other[1]) + 1
+    return max(w, 0) * max(h, 0) / ((box[2] - box[0] + 1) * (box[3] - box[1] + 1))
+
+
+def cells(rgb: np.ndarray, grid: Grid) -> dict[tuple[int, int], str]:
+    """Each cell: (column, row) -> "e", "o" or "h"."""
+    return {(c, r): _tint(rgb, grid.box(c, r))
+            for c in range(grid.columns) for r in range(grid.rows)}
+
+
+def hovered(seen: dict[tuple[int, int], str]) -> set[tuple[int, int]]:
+    return {k for k, v in seen.items() if v == "h"}
+
+
+@dataclass
+class Tab:
+    """What has been seen of one grid tab: each cell's latest state, and the items read by their
+    top-left cell with the cells they cover."""
+    cells: dict[tuple[int, int], str] = field(default_factory=dict)
+    items: dict[str, tuple[dict, frozenset]] = field(default_factory=dict)
+    stored: dict | None = None
+
+    def observe(self, seen: dict[tuple[int, int], str]):
+        for k, v in seen.items():
+            self.cells[k] = "o" if v == "h" else v
+        # An item read earlier whose cells now show empty was moved or taken out.
+        self.items = {k: v for k, v in self.items.items()
+                      if not any(self.cells.get(c) == "e" for c in v[1])}
+
+    def read(self, covers: set[tuple[int, int]], record: dict) -> str:
+        """Files the item read over `covers` under its top-left cell, which it returns."""
+        for k in [k for k, v in self.items.items() if v[1] & covers]:
+            del self.items[k]
+        c, r = min(x for x, _ in covers), min(y for _, y in covers)
+        self.items[f"{c},{r}"] = (record, frozenset(covers))
+        return f"{c},{r}"
+
+    def unread(self, grid: Grid) -> list[tuple[int, int]]:
+        """Cells not yet seen, or holding an item not yet read."""
+        done = set().union(*(v[1] for v in self.items.values())) if self.items else set()
+        return [(c, r) for r in range(grid.rows) for c in range(grid.columns)
+                if self.cells.get((c, r)) != "e" and (c, r) not in done]
+
+
+@dataclass
+class Fixed:
+    """What has been seen of a Gems, Materials or Runes tab: each slot's latest count."""
+    seen: dict[str, int] = field(default_factory=dict)
+    stored: dict | None = None
+
+
+def fixed_record(name: str) -> dict:
+    return {"name": name, "base": name, "code": item._base_code(name), "rarity": "normal",
+            "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+
+
+class Loop:
+    """Reads still frames into the store. `frame` is the whole of one read, so a test drives it
+    with screenshots."""
+
+    def __init__(self, store: Store, references: dict, realm: Path = REALM,
+                 status: Path = STATUS):
+        self.store, self.references = store, references
+        self.realm_path, self.status_path = realm, status
+        self.anchors = panels.load()
+        self.glyphs = parser.load_glyphs()
+        self.digits = counts.load()
+        self.slots = counts.slots()
+        self.unnamed = counts.unnamed()
+        self.grids, self.equipped = load_layout()
+        self.character: str | None = None
+        self.page: int | None = None
+        self.tabs: dict[tuple, Tab | Fixed] = {}
+        self.armed = False
+        self.message = ""
+        self.last = ""
+
+    def realm(self) -> str | None:
+        try:
+            return self.realm_path.read_text(encoding="utf-8").strip() or None
+        except FileNotFoundError:
+            return None
+
+    def frame(self, rgb: np.ndarray):
+        """Reads one still frame and writes the status file."""
+        try:
+            self.message = self._frame(rgb) or ""
+        except Exception as e:                  # one bad frame is reported, never fatal
+            self.message = f"{type(e).__name__}: {e}"
+        self.write_status()
+
+    def _frame(self, rgb: np.ndarray) -> str | None:
+        if rgb.shape[1::-1] != panels.SIZE:
+            return f"the game is {rgb.shape[1]}x{rgb.shape[0]}; capture reads 2560x1440 only"
+        p = panels.detect(rgb, self.anchors)
+        if p.left == "character":
+            self.character = sheet.read(rgb).name
+            return None
+        if p.left != "stash" or p.tab != "shared":
+            self.page = None
+        elif p.page is not None:
+            self.page = p.page
+        realm = self.realm()
+        if realm is None:
+            return "Set the realm on the Capture page."
+        tips = tooltip.find(rgb, self.references)
+        covered = [(t.left, t.top, t.right, t.bottom) for t in tips]
+        views = []                                  # (tab key, grid) shown in this frame
+        if p.left == "stash" and p.tab in self.slots:
+            if self.unnamed.get(p.tab):
+                return (f"The {p.tab} tab is not read until its slots are named: "
+                        + ", ".join(self.unnamed[p.tab]) + " (src/deckard/data/slots.toml).")
+            self._fixed(rgb, realm, p.tab, covered)
+        elif p.left == "stash":
+            if p.tab == "shared" and self.page is None:
+                return "Turn a shared stash page so its label shows."
+            owner = "" if p.tab == "shared" else self.character
+            tab = f"shared {self.page}" if p.tab == "shared" else p.tab
+            views.append(((realm, owner, "stash", tab), self.grids["stash"]))
+        elif p.left == "cube":
+            views.append(((realm, self.character, "cube", ""), self.grids["cube"]))
+        if p.right == "inventory":
+            views.append(((realm, self.character, "inventory", ""), self.grids["inventory"]))
+        if any(k[1] is None for k, _ in views):
+            return "Open the character sheet so capture knows the character."
+        # A tooltip's text and darkening make the cells under it unreliable as empty or not; the
+        # hover's green shows through, but so does a set item's green text, so a hover seen clear
+        # of every tooltip wins over one seen under a tooltip.
+        touched = lambda box: any(counts.overlaps(box, b) for b in covered)
+        under = lambda box: max((_share(box, b) for b in covered), default=0) >= UNDER
+        found = []                                  # (under a tooltip, tab key, tab, cells or slot)
+        for key, grid in views:
+            seen = cells(rgb, grid)
+            tab = self.tabs.setdefault(key, Tab())
+            tab.observe({k: v for k, v in seen.items() if not touched(grid.box(*k))})
+            for hid in (True, False):
+                hot = {k for k in hovered(seen) if under(grid.box(*k)) == hid}
+                if hot:
+                    found.append((hid, key, tab, hot))
+        if p.right == "inventory":
+            found += [(under(box), None, None, name) for name, box in self.equipped.items()
+                      if _tint(rgb, box) == "h"]
+        if any(not f[0] for f in found):
+            found = [f for f in found if not f[0]]
+        if len(found) > 1:
+            return "More than one item shows as hovered; not read."
+        if found and len(tips) == 1:
+            _, key, tab, covers = found[0]
+            slot = covers if tab is None else None
+            record = item.build(parser.read(rgb, tips[0], self.glyphs)["lines"])
+            if slot:
+                self.store.put(Place(realm, self.character, "equipped", "", slot), record)
+                self.last = f"{record['name']}, {slot}"
+            else:
+                cell = tab.read(covers, record)
+                self.last = f"{record['name']}, {' '.join(filter(None, key[2:]))} {cell}"
+        for key, grid in views:
+            self._flush(key, grid)
+        return None
+
+    def _flush(self, key, grid):
+        """Replaces the tab's stored items once every occupied cell has been read."""
+        tab = self.tabs[key]
+        if tab.unread(grid):
+            return
+        now = {cell: (rec, 1) for cell, (rec, _) in tab.items.items()}
+        if now != tab.stored:
+            self.store.replace_tab(*key, now)
+            tab.stored = now
+
+    def _fixed(self, rgb, realm, name, covered):
+        key = (realm, "", "stash", name)
+        tab = self.tabs.setdefault(key, Fixed())
+        tab.seen.update(counts.read(rgb, name, self.digits, covered, self.slots))
+        if len(tab.seen) < len(self.slots[name]):
+            return
+        now = {n: (fixed_record(n), c) for n, c in tab.seen.items() if c}
+        if now != tab.stored:
+            self.store.replace_tab(*key, now)
+            tab.stored = now
+
+    def status(self) -> dict:
+        tabs = []
+        for key, tab in sorted(self.tabs.items(), key=lambda kv: [str(x) for x in kv[0]]):
+            realm, owner, container, name = key
+            row = {"realm": realm, "character": owner, "container": container, "tab": name,
+                   "stored": tab.stored is not None}
+            if isinstance(tab, Tab):
+                grid = self.grids[container]
+                unread = set(tab.unread(grid))
+                row["grid"] = ["".join("e" if tab.cells.get((c, r)) == "e" else
+                                       "u" if (c, r) in unread else "r"
+                                       for c in range(grid.columns)) for r in range(grid.rows)]
+            else:
+                row["unseen"] = [n for n in self.slots[name] if n not in tab.seen]
+            tabs.append(row)
+        return {"armed": self.armed, "character": self.character, "realm": self.realm(),
+                "message": self.message, "last": self.last, "tabs": tabs,
+                "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+    def write_status(self):
+        tmp = self.status_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.status(), indent=1), encoding="utf-8")
+        tmp.replace(self.status_path)
+
+
+def _small(rgb: np.ndarray) -> np.ndarray:
+    return rgb[::STEP, ::STEP].astype(np.int16)
+
+
+def run(loop: Loop, title: str, key) -> None:
+    """Grabs the game window every tick while armed; reads a frame once it is still and differs
+    from the last frame read. Ctrl+C stops it."""
+    import mss
+    from pynput import keyboard
+
+    def on_press(pressed):
+        if pressed == key:
+            loop.armed = not loop.armed
+            loop.write_status()
+            print("armed" if loop.armed else "disarmed", flush=True)
+
+    keyboard.Listener(on_press=on_press, daemon=True).start()
+    loop.write_status()
+    prev = done = None
+    with mss.mss() as grabber:
+        while True:
+            time.sleep(TICK_S)
+            if not loop.armed:
+                prev = done = None
+                continue
+            try:
+                rect = window.client_rect(title)
+            except window.WindowError as e:
+                loop.message = str(e); loop.write_status()
+                continue
+            shot = grabber.grab({"left": rect.left, "top": rect.top, "width": rect.width,
+                                 "height": rect.height})
+            rgb = np.frombuffer(shot.rgb, np.uint8).reshape(shot.height, shot.width, 3)
+            small = _small(rgb)
+            still = prev is not None and np.abs(small - prev).mean() < STILL
+            prev = small
+            if not still or (done is not None and np.abs(small - done).mean() < STILL):
+                continue
+            p = panels.detect(rgb, loop.anchors) if rgb.shape[1::-1] == panels.SIZE else None
+            if p is not None and p == panels.Panels():
+                continue                                # nothing open: nothing to read
+            done = small
+            loop.frame(rgb)
+            print(loop.message or loop.last, flush=True)
+
+
+def main(argv=None) -> int:
+    conf = settings.load()
+    from pynput import keyboard
+    key = getattr(keyboard.Key, conf.capture_key, None)
+    if key is None:
+        print(f"settings.toml: unknown capture key {conf.capture_key!r}", file=sys.stderr)
+        return 2
+    if not REFERENCES.is_dir():
+        print(f"panel references missing: {REFERENCES}", file=sys.stderr)
+        return 2
+    window.make_dpi_aware()
+    store = Store()
+    loop = Loop(store, tooltip.load_references(REFERENCES))
+    print(f"press {conf.capture_key} in the game to arm or disarm capture; Ctrl+C stops",
+          flush=True)
+    try:
+        run(loop, conf.window_title, key)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        loop.armed = False
+        loop.write_status()
+        store.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

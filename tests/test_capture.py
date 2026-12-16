@@ -1,0 +1,93 @@
+import numpy as np
+from PIL import Image
+
+from deckard import capture, tooltip
+from deckard.store import Store
+
+# Where the loop files each sample's hovered item, checked against the screenshots. Shot 38 (the
+# character sheet) is read first, so every item belongs to its character.
+PLACED = {
+    "shot-01": "Arreat's Face, helm",
+    "shot-02": "Skullder's Ire, body armor",
+    "shot-03": "Gore Rider, boots",
+    "shot-06": "Bonehew, stash shared 3 2,6",
+    "shot-07": "Dwarf Star, stash shared 1 8,2",
+    "shot-08": "Nagelring, stash shared 1 8,0",
+    "shot-09": "Raven Frost, stash shared 1 7,0",
+    "shot-10": "The Eye of Etlich, stash shared 1 9,6",
+    "shot-11": "Highlord's Wrath, amulet",
+    "shot-12": "Renewed Bone Break, inventory 9,0",
+    "shot-13": "Gheed's Fortune, inventory 8,0",
+    "shot-14": "Aldur's Advance, stash shared 1 0,7",
+    "shot-15": "Trang-Oul's Girth, belt",
+    "shot-16": "Laying of Hands, gloves",
+    "shot-17": "Shadow Circle, right ring",
+    "shot-18": "Eagle Blazer, stash shared 3 8,4",
+    "shot-19": "Rune Nails, stash shared 3 6,4",
+    "shot-20": "Small Charm of Vita, inventory 5,0",
+    "shot-21": "Sharp Grand Charm, inventory 7,0",
+    "shot-22": "Great Wyrm's Ring of Sorcery, stash shared 1 8,5",
+    "shot-23": "Grief, right hand",
+    "shot-24": "Oath, left hand",
+    "shot-25": "Insight, stash shared 1 4,0",
+    "shot-32": "Superior Dusk Shroud, stash shared 1 2,6",
+    "shot-33": "Dusk Shroud, stash personal 2,3",
+    "shot-34": "Doom Torc, stash personal 3,6",
+    "shot-35": "Dimensional Blade, inventory 3,0",
+    "shot-36": "Rhyme, stash personal 8,0",
+    "shot-43": "Small Charm of Vita, inventory 5,0",
+    "shot-44": "Sharp Grand Charm, inventory 7,0",
+}
+# Before any shared page label has shown, a shared stash item has no page to go under.
+NO_PAGE = {"shot-04", "shot-05"}
+
+
+def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json")
+    placed, unpaged = {}, set()
+    for name in ["shot-38"] + sorted(p.stem for p in (samples / "screens").glob("shot-*.png")):
+        loop.last = ""
+        loop.frame(np.asarray(Image.open(samples / "screens" / f"{name}.png").convert("RGB")))
+        if loop.last:
+            placed[name] = loop.last
+        if loop.message.startswith("Turn a shared stash page"):
+            unpaged.add(name)
+        else:
+            assert not loop.message, f"{name}: {loop.message}"
+    store.close()
+    assert loop.character == "HROTHGAR"
+    assert placed == PLACED
+    assert unpaged == NO_PAGE
+    state = (tmp_path / "state.md").read_text(encoding="utf-8")
+    # Equipped items are filed as read; the gems tab is stored once every slot has been seen.
+    assert "Online SC|HROTHGAR|equipped||helm|Arreat's Face|Slayer Guard|unique|1os|" in state
+    assert "Online SC||stash|gems|Flawless Emerald|Flawless Emerald|Flawless Emerald|normal|||82" \
+        in state
+    assert "|stash|gems|Chipped Emerald|" not in state           # none held: no count printed
+
+
+def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, {}, tmp_path / "realm.txt", tmp_path / "status.json")
+    grid = capture.Grid((0, 0), 10, 8, 3, 1)
+    key = ("Online SC", "", "stash", "shared 2")
+    tab = loop.tabs[key] = capture.Tab()
+    ring = {"name": "Raven Frost", "base": "Ring", "code": "rin", "rarity": "unique",
+            "ethereal": False, "sockets": 0, "rolls": [], "review": []}
+    tab.observe({(0, 0): "o", (1, 0): "o"})
+    tab.read({(0, 0)}, ring)
+    loop._flush(key, grid)
+    assert not (tmp_path / "state.md").exists()                   # (1, 0) and (2, 0) unread
+    tab.observe({(2, 0): "e"})
+    tab.read({(1, 0)}, {**ring, "name": "Dwarf Star"})
+    loop._flush(key, grid)
+    state = (tmp_path / "state.md").read_text(encoding="utf-8")
+    assert "|0,0|Raven Frost|" in state and "|1,0|Dwarf Star|" in state
+    tab.observe({(0, 0): "e"})                                    # Raven Frost taken out
+    loop._flush(key, grid)
+    state = (tmp_path / "state.md").read_text(encoding="utf-8")
+    assert "Raven Frost" not in state and "|1,0|Dwarf Star|" in state
+    store.close()

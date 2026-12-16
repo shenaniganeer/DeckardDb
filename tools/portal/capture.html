@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capture</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 980px;
+         color: #1d1d1f; background: #fafafa; }
+  @media (prefers-color-scheme: dark) { body { color: #e8e8ea; background: #18181a; }
+    input, .tab { background: #232326; color: inherit; border-color: #3a3a3e; } }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin-bottom: 16px; }
+  .facts dt { font-weight: 600; }
+  .facts dd { margin: 0; }
+  form { display: inline-flex; gap: 8px; }
+  input { font: inherit; padding: 2px 8px; border: 1px solid #ccc; border-radius: 6px; }
+  button { font: inherit; padding: 2px 14px; border-radius: 6px; border: 0; background: #3b5bdb;
+           color: #fff; cursor: pointer; }
+  .msg { color: #b3261e; }
+  #tabs { display: flex; flex-wrap: wrap; gap: 16px; }
+  .tab { border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; background: #fff; }
+  .tab h2 { font-size: 14px; margin: 0 0 8px; }
+  .grid { display: grid; gap: 2px; }
+  .cell { width: 14px; height: 14px; border-radius: 2px; }
+  .e { background: #8884; }
+  .r { background: #2f9e44; }
+  .u { background: #f08c00; }
+  .key { display: flex; gap: 16px; margin: 0 0 12px; font-size: 13px; }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<h1>Capture</h1>
+<dl class="facts">
+  <dt>Capture</dt><dd id="armed">…</dd>
+  <dt>Character</dt><dd id="character">…</dd>
+  <dt>Realm</dt>
+  <dd><form id="f"><input id="realm" placeholder="Online softcore ladder" required>
+      <button title="Record items read from now on under this realm">Set</button></form></dd>
+  <dt>Last read</dt><dd id="last">…</dd>
+</dl>
+<p id="message" class="msg"></p>
+<div class="key">
+  <span><i class="cell r"></i>Read</span><span><i class="cell u"></i>Not yet read</span>
+  <span><i class="cell e"></i>Empty</span>
+</div>
+<div id="tabs"></div>
+<script>
+const $ = id => document.getElementById(id);
+let typing = false;
+$("realm").addEventListener("focus", () => typing = true);
+$("realm").addEventListener("blur", () => typing = false);
+
+async function post(body) {
+  const r = await fetch("/api/capture", {method: "POST",
+    headers: {"Content-Type": "application/json", "@@HEADER@@": "1"}, body: JSON.stringify(body)});
+  return r.json();
+}
+
+function title(t) {
+  const where = t.container === "stash" ? "Stash, " + t.tab : t.container[0].toUpperCase() + t.container.slice(1);
+  return where + (t.character ? " (" + t.character + ")" : "") + (t.stored ? ", saved" : "");
+}
+
+function show(s) {
+  $("armed").textContent = s.armed ? "On" : "Off (press the capture key in the game)";
+  $("character").textContent = s.character || "Not known: open the character sheet";
+  if (!typing) $("realm").value = s.realm || "";
+  $("last").textContent = s.last || "Nothing yet";
+  $("message").textContent = s.error || s.message || "";
+  const tabs = $("tabs");
+  tabs.replaceChildren();
+  for (const t of s.tabs || []) {
+    const box = document.createElement("div");
+    box.className = "tab";
+    const h = document.createElement("h2");
+    h.textContent = title(t);
+    box.appendChild(h);
+    if (t.grid) {
+      const g = document.createElement("div");
+      g.className = "grid";
+      g.style.gridTemplateColumns = `repeat(${t.grid[0].length}, 14px)`;
+      for (const row of t.grid) for (const c of row) {
+        const cell = document.createElement("i");
+        cell.className = "cell " + c;
+        g.appendChild(cell);
+      }
+      box.appendChild(g);
+    } else {
+      const p = document.createElement("div");
+      p.textContent = t.unseen.length ? t.unseen.length + " slots not yet seen" : "Every slot read";
+      box.appendChild(p);
+    }
+    tabs.appendChild(box);
+  }
+}
+
+async function poll() {
+  if (!document.hidden) {
+    try { show(await post({})); }
+    catch (err) { $("message").textContent = "The portal did not answer: " + err; }
+  }
+  setTimeout(poll, 2000);
+}
+
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  show(await post({realm: $("realm").value}));
+  $("realm").blur();
+});
+poll();
+</script>
+</body>
+</html>

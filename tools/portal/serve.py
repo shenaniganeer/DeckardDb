@@ -1,6 +1,8 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
-project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8)."""
+project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), and the
+capture route, which sets the realm and answers the capture loop's status file."""
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -42,6 +44,24 @@ def chat(handler, body):
     return {"answer": run.stdout.strip()}, "chat: answered"
 
 
+def capture(handler, body):
+    """Sets the realm when `realm` is given, and answers the capture loop's status file."""
+    if "realm" in body:
+        realm = str(body["realm"]).strip()
+        if not realm:
+            return {"error": "Name the realm."}, "capture: empty realm"
+        (ROOT / "deckard_realm.txt").write_text(realm + "\n", encoding="utf-8")
+    status = ROOT / "deckard_status.json"
+    try:
+        reply = json.loads(status.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        reply = {"armed": False, "tabs": [], "message": "Capture is not running: start it with "
+                 "uv run deckard-capture."}
+    realm = ROOT / "deckard_realm.txt"
+    reply["realm"] = realm.read_text(encoding="utf-8").strip() if realm.exists() else None
+    return reply, "capture: realm set" if "realm" in body else "capture: status"
+
+
 server.bind_all(ROOT, PROF)
-server.bind(ROOT, PROF, post={"/api/chat": chat})
+server.bind(ROOT, PROF, post={"/api/chat": chat, "/api/capture": capture}, quiet=["/api/capture"])
 sys.exit(server.main(sys.argv[1:]))
