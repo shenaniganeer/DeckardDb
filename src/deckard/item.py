@@ -89,6 +89,20 @@ def _base_code(name: str) -> str:
     return found[0][0]
 
 
+@cache
+def _quests() -> dict[str, str]:
+    """Quest items (d2data `quest` set) by normalized display name: code."""
+    out: dict[str, str] = {}
+    for t in ("weapons", "armor", "misc"):
+        for row in tables.table(t).values():
+            if row.get("quest"):
+                name = _norm(_name(row.get("namestr") or row["code"]))
+                if name in out:
+                    raise ValueError(f"two quest items display as {name!r}")
+                out[name] = row["code"]
+    return out
+
+
 def _base_name(code: str) -> str:
     for t in ("weapons", "armor", "misc"):
         row = tables.table(t).get(code)
@@ -341,6 +355,8 @@ def build(tip_lines: list) -> dict:
         props = _expand(_cols(rw, "T1Code{}", "T1Param{}", "T1Min{}", "T1Max{}", 7)
                         + _rune_props(rw, code))
         tiers = [props, _quality_props(code, len(props))]
+    elif colour == "gold" and _norm(name) in _quests():
+        rarity, base, code = "quest", name, _quests()[_norm(name)]
     elif colour in ("gold", "green"):
         rarity, base, head = ("unique" if colour == "gold" else "set"), _text(second), 2
         table = _uniques() if colour == "gold" else _sets()
