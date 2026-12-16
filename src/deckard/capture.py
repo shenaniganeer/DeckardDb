@@ -286,7 +286,6 @@ class Loop:
         p = panels.detect(rgb, self.anchors)
         if p.left == "character":
             self.character = sheet.read(rgb).name
-            return None
         if p.left != "stash" or p.tab != "shared":
             self.page = None
         elif p.page is not None:
