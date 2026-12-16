@@ -68,6 +68,11 @@ def test_reviews_only_lines_no_table_explains(samples):
     assert got == REVIEW
 
 
+def test_a_gold_quest_item_is_no_unique():
+    rec = item.build([[["Horadric Cube", "gold"]]])
+    assert (rec["name"], rec["code"], rec["rarity"]) == ("Horadric Cube", "box", "quest")
+
+
 def test_rolls_hold_variable_stats_with_their_range(samples):
     recs = _records(samples)
     arreat = {x["line"]: (x["value"], x["range"]) for x in recs["shot-01"]["rolls"]}
