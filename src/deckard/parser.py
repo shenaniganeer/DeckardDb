@@ -169,14 +169,15 @@ def _match(cls: np.ndarray, names: list[str], glyphs: list[Glyph]):
             out.append((ch, px, x, names[np.bincount(c, minlength=len(names)).argmax()]))
         x = px
     out.reverse()
-    return _trim(_unart(_ungrey(out)))
+    return _trim(_unart(_ungrey(out), cls, names))
 
 
-def _unart(glyphs):
+def _unart(glyphs, cls=None, names=None):
     """Drops art read as glyphs of another colour than the text around it (silver item art under
     a set name read white, "S i igon's"): a run inside a word whose glyphs on both sides share
     another colour, and a one-glyph end word in a colour no other glyph of the line has. A word
-    is one colour."""
+    is one colour. A glyph of the run with any ink of the word's colour is text that art covers
+    (the apostrophe of "Sigon's" under white gauntlet art) and stays, in the word's colour."""
     out = list(glyphs)
     i = 1
     while i < len(out) - 1:
@@ -186,7 +187,10 @@ def _unart(glyphs):
         before, after = out[i - 1], out[j]
         if (before[3] == after[3] != out[i][3] and out[i][1] - before[2] < SPACE
                 and after[1] - out[j - 1][2] < SPACE):
-            del out[i:j]
+            kept = [(g[0], g[1], g[2], before[3]) for g in out[i:j]
+                    if cls is not None and (cls[:, g[1]:g[2]] == names.index(before[3])).any()]
+            out[i:j] = kept
+            i += len(kept)
         else:
             i = j
     words = _words(out)
