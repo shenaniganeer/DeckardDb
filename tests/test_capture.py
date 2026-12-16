@@ -106,12 +106,15 @@ def test_a_tab_is_seen_before_any_item_is_hovered(samples, tmp_path):
                        "ethereal": False, "sockets": 0, "rolls": [], "review": []})
     loop.frame(shared)
     assert not tab.items and tab.cells[empty] == "e"
-    # Back at character selection, only the shared tabs show.
+    # Back at character selection, only the shared tabs show; the character highlighted there is
+    # played once the game leaves the screen.
     loop.frame(np.asarray(Image.open(samples / "panels" / "menu.png").convert("RGB")))
-    store.close()
     status = loop.status()
     assert status["character"] is None and status["shown"] is None
     assert all(t["character"] == "" for t in status["tabs"])
+    loop.frame(shared)
+    store.close()
+    assert loop.character == "KELTHANA"
 
 
 def test_a_fully_read_tab_replaces_its_stored_items(tmp_path):

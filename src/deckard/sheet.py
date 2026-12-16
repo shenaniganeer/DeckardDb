@@ -23,7 +23,13 @@ from deckard.tables import DATA
 # Boxes in a 2560x1440 frame with the character sheet open.
 NAME = (220, 240, 880, 290)
 LEVEL = (220, 300, 500, 340)     # the experience figures to its right reach x 525 at level 91
-SCALE = 2          # Windows' OCR misreads the class at 1x on the samples, and reads both at 2x
+# The character selection screen's list: the strip down its entries' left edges, where the
+# highlighted entry's frame is gold, and the span of its text.
+LIST_EDGE = (2077, 80, 2082, 1260)
+LIST_TEXT = (2090, 2470)
+WARM = 40          # mean red minus blue over the strip on the gold frame; grey edges are near 0
+ENTRY_MIN = 60     # rows of gold a whole entry spans at least; a full entry spans ~120
+SCALE = 2         # Windows' OCR misreads the class at 1x on the samples, and reads both at 2x
 # The game's font draws 1 like a capital I and 0 as a slashed zero.
 DIGITS = str.maketrans({"I": "1", "Ø": "0"})
 NAME_FORM = re.compile(r"[A-Z][A-Z_-]{1,15}")   # D2R: 2 to 16 letters, with - or _
@@ -76,10 +82,37 @@ def _text(rgb: np.ndarray, box) -> str:
 
 def read(rgb: np.ndarray) -> Character:
     """The character on an open character sheet; raises SheetError on any text it cannot place."""
-    name = _text(rgb, NAME).replace(" ", "")
+    return _character(_text(rgb, NAME), _text(rgb, LEVEL))
+
+
+def highlighted(rgb: np.ndarray) -> tuple[int, int] | None:
+    """The rows (top, bottom) of the character selection list's highlighted entry, or None. The
+    game frames it in gold; along LIST_EDGE every other entry's edge is grey."""
+    l, t, r, b = LIST_EDGE
+    strip = rgb[t:b, l:r].astype(np.int16)
+    warm = np.flatnonzero((strip[..., 0] - strip[..., 2]).mean(axis=1) > WARM)
+    if len(warm) == 0 or warm[-1] - warm[0] + 1 < ENTRY_MIN:
+        return None
+    return t + int(warm[0]), t + int(warm[-1]) + 1
+
+
+def selected(rgb: np.ndarray) -> Character:
+    """The character highlighted on the character selection screen; raises SheetError when the
+    entry cannot be read, as when the list is scrolled so the entry is cut off."""
+    rows = highlighted(rgb)
+    if rows is None:
+        raise SheetError("no character is highlighted")
+    lines = _text(rgb, (LIST_TEXT[0], rows[0], LIST_TEXT[1], rows[1])).split(" / ")
+    at = next((i for i, s in enumerate(lines) if s.startswith("LEVEL")), None)
+    if not at:
+        raise SheetError(f"highlighted entry read as {lines!r}")
+    return _character(lines[at - 1], lines[at])
+
+
+def _character(name: str, line: str) -> Character:
+    name = name.replace(" ", "")
     if not NAME_FORM.fullmatch(name):
         raise SheetError(f"name read as {name!r}, not a character name")
-    line = _text(rgb, LEVEL)
     m = re.fullmatch(r"LEVEL\s+(\S+)\s+(.+)", line)
     if not m:
         raise SheetError(f"level line read as {line!r}")
