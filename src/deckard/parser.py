@@ -189,12 +189,16 @@ def _words(glyphs):
 
 
 def _trim(glyphs):
+    """Drops art read as words from the line's ends: words of marks alone first, so a text word's
+    distance is judged from the next real word, then words more than APART from the next."""
     words = _words(glyphs)
-    while words and (all(g[0] in MARKS for g in words[0])
-                     or len(words) > 1 and words[1][0][1] - words[0][-1][2] > APART):
+    while words and all(g[0] in MARKS for g in words[0]):
         words.pop(0)
-    while words and (all(g[0] in MARKS for g in words[-1])
-                     or len(words) > 1 and words[-1][0][1] - words[-2][-1][2] > APART):
+    while words and all(g[0] in MARKS for g in words[-1]):
+        words.pop()
+    while len(words) > 1 and words[1][0][1] - words[0][-1][2] > APART:
+        words.pop(0)
+    while len(words) > 1 and words[-1][0][1] - words[-2][-1][2] > APART:
         words.pop()
     return [g for w in words for g in w]
 
