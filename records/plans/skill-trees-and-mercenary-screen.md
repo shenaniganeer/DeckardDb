@@ -42,18 +42,16 @@ Necromancer.
 - **Check:** `uv run pytest tests/test_panels.py` passes, and `deckard-panels show` names the
   panel and tab on each new sample.
 
-### 3. Levels from the tree, hard points from the items
+### 3. Levels from the tree
 
 - **Status:** blocked by samples showing the digits 0 and 6 to 9
 - **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) with
-  digit templates learnt from the samples, and stores a tab's levels once every box is seen, and
-  `deckard.skills.hard_points` subtracts the `+skills` lines of the character's stored items,
-  failing with the item's name while one is unread.
+  digit templates learnt from the samples, and stores a tab's levels once every box is seen. Hard
+  points are deduced by the advanced-stats plan.
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
   docs/skills.md, tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
-  sample tab's levels as the expected file gives them and deducing hard points on a hand-built
-  store.
+  sample tab's levels as the expected file gives them.
 
 ### 4. The mercenary screen
 
