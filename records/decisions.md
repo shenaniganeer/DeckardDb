@@ -346,9 +346,10 @@ The grail is worked out from the item store as it stands: a unique, set item or 
 while some character or shared tab of the account and realm holds it, and nothing records an item
 after it leaves. No found-log is kept.
 
-## A skill's level is its hard points plus the stored items' +skills (2026-12-17, User)
+## A skill's level is read from the tree; its hard points are the level less the items' +skills (2026-12-17, User)
 
-The capture loop reads only the hard points the skill tree prints; it does not hover skills for
-their tooltips. A skill's level is those points plus the `+skills` rolls of the items the store
-holds for the character, so the player hovers nothing extra, and a level is short while any of
-those items is unread.
+The skill tree prints each skill's level with every item bonus counted (blue when items raise it;
+an empty box for a skill with no hard points, whatever the +skills), so the capture loop stores
+that level and hovers no skill tooltips. Hard points are the level less the `+skills` rolls of
+the items the store holds for the character, and are shown only once every worn item and charm
+has been read, since an unread one would leave them too high.

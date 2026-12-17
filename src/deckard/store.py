@@ -43,13 +43,14 @@ CREATE TABLE IF NOT EXISTS sheet (      -- a character as its sheet last read
     level     INTEGER NOT NULL,
     PRIMARY KEY (account, realm, character)
 );
-CREATE TABLE IF NOT EXISTS skill (      -- hard points, from a fully read skill tree tab
+CREATE TABLE IF NOT EXISTS skill (      -- levels, from a fully read skill tree tab
     account   TEXT NOT NULL,
     realm     TEXT NOT NULL,
     character TEXT NOT NULL,
     tab       TEXT NOT NULL,
     skill     TEXT NOT NULL,    -- as the game prints it
-    hard      INTEGER NOT NULL,
+    level     INTEGER NOT NULL, -- as the tree prints it, item +skills included
+
     PRIMARY KEY (account, realm, character, skill)
 );
 CREATE TABLE IF NOT EXISTS mercenary (  -- a character's mercenary; its items are container 'mercenary'
@@ -68,8 +69,8 @@ _COLUMNS = ("account", "realm", "character", "container", "tab", "cell", "name",
 _SECTIONS = (
     ("Characters", "account|realm|character|class|level",
      "SELECT account, realm, character, class, level FROM sheet ORDER BY 1, 2, 3"),
-    ("Skills", "account|realm|character|tab|skill|hard points",
-     "SELECT account, realm, character, tab, skill, hard FROM skill ORDER BY 1, 2, 3, 4, 5"),
+    ("Skills", "account|realm|character|tab|skill|level",
+     "SELECT account, realm, character, tab, skill, level FROM skill ORDER BY 1, 2, 3, 4, 5"),
     ("Mercenaries", "account|realm|character|name|kind|level",
      "SELECT account, realm, character, name, kind, level FROM mercenary ORDER BY 1, 2, 3"),
 )
@@ -89,6 +90,9 @@ class Store:
     def __init__(self, db: Path = DB, state: Path = STATE):
         self.state = state
         self.con = sqlite3.connect(db)
+        # The first skill table held hard points and was never written to.
+        if "hard" in [r[1] for r in self.con.execute("PRAGMA table_info(skill)")]:
+            self.con.execute("DROP TABLE skill")
         self.con.executescript(_SCHEMA)
         columns = [r[1] for r in self.con.execute("PRAGMA table_info(item)")]
         if "account" not in columns:
@@ -162,24 +166,24 @@ class Store:
                 self.con.execute("SELECT account, realm, character, class, level FROM sheet")}
 
     def replace_skill_tab(self, account: str, realm: str, character: str, tab: str,
-                          points: dict[str, int]):
-        """Replaces a fully read skill tree tab's hard points, by skill name; a skill with none
-        is left out."""
+                          levels: dict[str, int]):
+        """Replaces a fully read skill tree tab's levels, by skill name; a skill at 0 (an empty
+        box in the tree) is left out."""
         key = (account, realm, character)
         with self.con:
             self.con.execute("DELETE FROM skill WHERE account=? AND realm=? AND character=? AND "
                              "tab=?", (*key, tab))
             self.con.executemany("INSERT OR REPLACE INTO skill VALUES (?, ?, ?, ?, ?, ?)",
-                                 [(*key, tab, name, hard) for name, hard in points.items() if hard])
+                                 [(*key, tab, name, n) for name, n in levels.items() if n])
         self.write_state()
 
     def skills(self) -> dict[tuple, dict[str, tuple[str, int]]]:
-        """Every character's hard points by (account, realm, character), then by skill:
-        (tab, hard points)."""
+        """Every character's skill levels by (account, realm, character), then by skill:
+        (tab, level)."""
         out: dict[tuple, dict[str, tuple[str, int]]] = {}
-        for *key, tab, name, hard in self.con.execute(
-                "SELECT account, realm, character, tab, skill, hard FROM skill ORDER BY tab, skill"):
-            out.setdefault(tuple(key), {})[name] = (tab, hard)
+        for *key, tab, name, level in self.con.execute(
+                "SELECT account, realm, character, tab, skill, level FROM skill ORDER BY tab, skill"):
+            out.setdefault(tuple(key), {})[name] = (tab, level)
         return out
 
     def put_mercenary(self, account: str, realm: str, character: str, name: str, kind: str,
@@ -205,7 +209,7 @@ class Store:
 
     def write_state(self):
         """Rewrites the state file: one pipe-delimited line per stored item, then the characters,
-        their hard skill points and their mercenaries, each under its own heading."""
+        their skill levels and their mercenaries, each under its own heading."""
         rows = self.con.execute("SELECT account, realm, character, container, tab, cell, quantity, "
                                 "record FROM item "
                                 "ORDER BY account, realm, character, container, tab, cell")

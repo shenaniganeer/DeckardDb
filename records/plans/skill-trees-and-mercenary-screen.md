@@ -2,18 +2,19 @@
 
 Docket entry: skill-trees-and-mercenary-screen. The capture loop reads item tooltips, the
 character sheet, the stash and the inventory; the chat cannot answer build or mercenary questions
-because the character's skill points and the mercenary's level and gear are never read. A skill's
-level is worked out from its hard points and the stored items (records/decisions.md, "A skill's
-level is its hard points plus the stored items' +skills").
+because the character's skills and the mercenary's level and gear are never read. The tree's
+number is a skill's level with item bonuses; hard points are worked out from it
+(records/decisions.md, "A skill's level is read from the tree; its hard points are the level less
+the items' +skills"). Samples: `samples/panels/skills-*.png` and `samples/panels/mercenary*.png`,
+one Necromancer.
 
 ## Assumptions
 
-- The skill tree's frame and tab buttons are drawn alike for every class, so one panel variant
-  detects it, and the lit tab button tells which tab is shown. Phase 2 tests this on the samples;
-  if the frames differ per class, each class becomes its own variant and needs its own sample.
+- The skill tree's frame is drawn alike for every class, so one panel variant detects it, and the
+  lit tab button tells which tab is shown. The samples hold one class only; a second class that
+  the variant misses needs a sample of its own.
 - A skill's place in the tree is its `SkillPage`, `SkillRow` and `SkillColumn` in the vendored
   `skilldesc` table; all eight classes have 30 placed skills there.
-- The number under a skill icon is its hard points; a skill with none shows no number.
 - The mercenary's items are read by the same tooltip reader as the character's.
 
 ## Phases
@@ -23,7 +24,7 @@ level is its hard points plus the stored items' +skills").
 - **Status:** done
 - **Intent:** `deckard.skills.tree(cls)` places each class's skills by tab, row and column from
   `skilldesc`, and the store keeps each character's class and level (from the sheet the loop
-  already reads), its skills' hard points, and its mercenary's name, kind, level and items
+  already reads), its skill levels, and its mercenary's name, kind, level and items
   (`container = 'mercenary'`, keyed by slot), all printed in the state file and the digest.
 - **Files:** src/deckard/skills.py, src/deckard/store.py, src/deckard/capture.py,
   src/deckard/digest.py, tests/test_skills.py, tests/test_store.py.
@@ -31,29 +32,26 @@ level is its hard points plus the stored items' +skills").
   30 skills of every class with no two in one cell, and stored characters, skills and mercenaries
   come back from the store and appear in the state file and the digest.
 
-### 2. Capture samples live, and name the two screens
+### 2. Name the skill tree and the mercenary screen
 
-- **Status:** blocked by a live capture with the user in game
-- **Intent:** with the user opening each screen in game, `deckard-snap` saves the skill tree on
-  each tab (and one tab of a second class) and the mercenary screen bare, with an item hovered and
-  with an empty slot; `deckard.panels` then names the skill tree with its lit tab and the
-  mercenary screen, from new variants in `panels.npz` whose rebuild command docs/panels.md gives.
+- **Status:** open
+- **Intent:** `deckard.panels` names the skill tree with its lit tab and the mercenary screen,
+  from new variants in `panels.npz` whose rebuild command docs/panels.md gives.
 - **Files:** src/deckard/panels.py, src/deckard/data/panels.npz, docs/panels.md,
   tests/test_panels.py.
 - **Check:** `uv run pytest tests/test_panels.py` passes, and `deckard-panels show` names the
   panel and tab on each new sample.
 
-### 3. Hard points from the tree, levels from the items
+### 3. Skill levels from the tree, hard points from the items
 
 - **Status:** blocked by phase 2
 - **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) and
-  stores a tab's hard points once every icon is seen, and `deckard.skills.levels` adds the
-  `+skills` rolls of the character's stored items to give each skill's level.
+  stores a tab's levels once every box is seen, and `deckard.skills.hard` subtracts the `+skills`
+  rolls of the character's stored worn items and charms, giving nothing while any is unread.
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
   tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
-  sample tab's hard points as the expected file gives them and summing levels on a hand-built
-  store.
+  sample tab's levels as the expected file gives them and subtracting on a hand-built store.
 
 ### 4. The mercenary screen
 

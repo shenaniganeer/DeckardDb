@@ -11,7 +11,7 @@ legend = """
 Item names imply fixed stats; numbers are the rolls that vary, as value/top-of-range where known.
 E equipped, I inventory, C cube, S stash (S1-S5 shared pages, G gems, R runes, M materials).
 rh/lh right/left hand, 1/2 weapon set. m magic, r rare, c crafted, sup superior. ? some lines unread.
-@NAME is followed by the class and level. Sk hard skill points, before +skills from items.
+@NAME is followed by the class and level. Sk skill levels, +skills from items included.
 Merc the mercenary's name, kind and level, then its gear.
 """
 
@@ -21,7 +21,7 @@ inventory = "I"
 cube = "C"
 mercenary = "Merc"
 
-# A character's hard skill points.
+# A character's skill levels.
 [lines]
 skills = "Sk"
 
