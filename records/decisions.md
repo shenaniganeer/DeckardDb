@@ -352,9 +352,17 @@ after it leaves. No found-log is kept.
 runewords, written by another agent to the format in docs/grail.md. Held items the list leaves out
 show in the Grail box as a count, listed when clicked.
 
-## A skill's level is its hard points plus the stored items' +skills (2026-12-17, User)
+## The skill tree's number is the skill's level, and hard points are deduced from it (2026-12-17, User)
 
-The capture loop reads only the hard points the skill tree prints; it does not hover skills for
-their tooltips. A skill's level is those points plus the `+skills` rolls of the items the store
-holds for the character, so the player hovers nothing extra, and a level is short while any of
-those items is unread.
+The number under a skill icon is taken as the skill's displayed level, items' `+skills` included;
+the first skill tree samples confirm it. The capture loop reads only that number; it does not
+hover skills for their tooltips. A skill's hard points are its level less the `+skills` of the
+items the store holds for the character (all skills, class, tab and single skill), and the
+deduction fails, naming the item, while any of those items is unread.
+
+## An item record holds every stat line its tooltip prints (2026-12-17, User)
+
+Totals and deductions (the advanced stats) add up the lines the tooltip prints, fixed stats
+included, not fixed stats rebuilt from the item tables: the tooltip already merges socketed
+gems, runes and jewels, ethereal bonuses and fixed stats into its lines, so a socket's contents
+need not be known. Set bonuses for worn pieces come from the sets table.
