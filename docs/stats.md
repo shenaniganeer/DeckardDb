@@ -23,6 +23,19 @@ Set bonuses come from the item tables, not the tooltip: a worn piece's `setitems
 (`aprop{k}a`, `aprop{k}b`) holds once `k + 1` pieces of its set are worn, a set's `PCode{n}`
 bonuses once `n` are, and its `FCode` bonuses when every piece is.
 
+## Hard skill points
+
+`hard_skills` takes each skill level the skill tree printed (docs/skills.md) less the +skills of
+the counted items: all skills and the class's skills (`charstats` `StrAllSkills`), its tab
+(`StrSkillTab1-3`, matched to the tab by name), and the single skill a line names. Several
+string keys print one wording (`ModStre8o` and `StrSklTabItem7` both write "+%d to Poison and
+Bone Skills"), so a line counts by its string's wording, not by one key. The weapon set is the one
+that leaves every skill the tree shows at least one hard point (records/decisions.md, "Hard skill
+points are deduced against the weapon set that fits the tree"); when both sets give the same
+points, the swap carries no +skills that matter and the points are given for "I and II".
+
+## Failures
+
 The totals fail, naming every item, for an item read before records kept their stat lines, an
 unidentified item, a line no game string writes, a line whose string several figures share, a
 set bonus that rolls a range or grows with level, and the one set piece whose bonuses depend on
