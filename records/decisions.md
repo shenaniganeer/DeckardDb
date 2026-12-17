@@ -372,6 +372,13 @@ The Golden Bird's +20 life and Anya's +10 to all resistances, once per difficult
 item. The app captures which of those quests each character has done and computes life and
 resistances from them, rather than deducing them from the sheet's figures or leaving them out.
 
+## A mercenary's kind is the one whose first word the level line holds (2026-12-17, User)
+
+Windows' OCR misreads the M of "Mercenary" on every sample ("DESERT ITIERCEN"ARY"), four edits
+from the name, beyond the class's three. The four kinds' first words (Rogue, Desert, Iron,
+Barbarian) are distinct, so the kind is the one whose first word the level line holds; a line
+holding none, or more than one, raises.
+
 ## An item record holds every stat line its tooltip prints (2026-12-17, User)
 
 Totals and deductions (the advanced stats) add up the lines the tooltip prints, fixed stats

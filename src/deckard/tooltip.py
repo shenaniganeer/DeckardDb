@@ -187,11 +187,13 @@ def _brightness(rgb: np.ndarray) -> np.ndarray:
 
 def _shows(name: str) -> tuple[str | None, str | None]:
     """(left panel, stash tab) a reference screenshot shows, from its file stem: stash-<tab>,
-    character..., cube or inventory (no left panel)."""
+    character..., mercenary..., cube or inventory (no left panel)."""
     if name.startswith("stash-"):
         return "stash", name[len("stash-"):]
     if name.startswith("character"):
         return "character", None
+    if name.startswith("mercenary"):
+        return "mercenary", None
     if name in ("cube", "inventory"):
         return (None if name == "inventory" else name), None
     raise ValueError(f"reference screenshot {name!r} names no panel this module knows")

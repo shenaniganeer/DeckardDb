@@ -325,3 +325,61 @@ def test_the_status_write_waits_for_a_reader_to_close_the_file(tmp_path, monkeyp
     monkeypatch.setattr(capture, "REPLACE_S", 0.05)
     with open(target), pytest.raises(PermissionError):
         capture.replace(src, target)
+
+
+def test_the_skill_tree_is_read_by_tab(samples, tmp_path):
+    """CATHAN, a Paladin, with the character sheet open beside each of the three tabs; then the
+    Combat Skills tab after a weapon swap lowers its levels. A Sorceress's tab shown while CATHAN
+    is the character holds levels in boxes with no Paladin skill."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    shot = lambda n: np.asarray(Image.open(samples / "panels" / f"{n}.png").convert("RGB"))
+    for name in ("skills-combat-skills", "skills-offensive-auras", "skills-defensive-auras"):
+        loop.frame(shot(name))
+        assert not loop.message, name
+    got = store.skills()[("Acct", "Online SC", "CATHAN")]
+    assert len(got) == 20
+    assert got["Fist of the Heavens"] == ("Combat Skills", 29)
+    assert got["Concentration"] == ("Offensive Auras", 13)
+    assert got["Vigor"] == ("Defensive Auras", 26)
+    loop.frame(shot("skills-combat-skills-swapped"))
+    assert store.skills()[("Acct", "Online SC", "CATHAN")]["Fist of the Heavens"] == \
+        ("Combat Skills", 35)
+    loop.frame(shot("skills-cold-spells"))
+    assert "hold a level but no Paladin skill" in loop.message
+    store.close()
+
+
+def test_the_mercenary_screen_is_read(samples, tmp_path):
+    """FAZEL wears Andariel's Visage (hovered in mercenary-hover, its tooltip over the name);
+    mercenary-empty shows every slot empty, and KASIM a bare helm and body armor."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    shot = lambda n: np.asarray(Image.open(samples / "panels" / f"{n}.png").convert("RGB"))
+    loop.frame(shot("mercenary"))
+    assert loop.message == "Open the character sheet so capture knows the character."
+    loop.character = "HROTHGAR"
+    store.put_sheet("Acct", "Online SC", "HROTHGAR", "Necromancer", 88)   # its Curses tab shows
+    key = ("Acct", "Online SC", "HROTHGAR", "mercenary", "")
+    loop.frame(shot("mercenary"))
+    assert not loop.message
+    assert store.mercenaries() == {key[:3]: ("FAZEL", "Desert Mercenary", 88)}
+    loop.frame(shot("mercenary-hover"))
+    assert (loop.message, loop.last) == ("", "Andariel's Visage, mercenary helm")
+    assert store.tabs()[key]["helm"][0]["name"] == "Andariel's Visage"
+    merc, = (t for t in loop.status()["tabs"] if t["container"] == "mercenary")
+    assert merc["slots"]["helm"]["sets"] == [{"set": "", "item": "Andariel's Visage"}]
+    loop.frame(shot("mercenary-empty"))
+    assert loop.tabs[key].empty == set(capture.load_mercenary())
+    assert key not in store.tabs()
+    loop.character = "KEL"
+    loop.frame(shot("mercenary-kasim"))
+    assert store.mercenaries()[("Acct", "Online SC", "KEL")] == ("KASIM", "Desert Mercenary", 83)
+    assert loop.tabs[("Acct", "Online SC", "KEL", "mercenary", "")].empty == {"helm", "body armor"}
+    store.close()

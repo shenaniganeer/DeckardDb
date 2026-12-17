@@ -44,10 +44,10 @@ Necromancer.
 
 ### 3. Levels from the tree
 
-- **Status:** blocked by samples showing the digits 0 and 6 to 9
+- **Status:** done
 - **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) with
   digit templates learnt from the samples, and stores a tab's levels once every box is seen. Hard
-  points are deduced by the advanced-stats plan.
+  points are deduced by the advanced-stats plan (user, 2026-12-17).
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
   docs/skills.md, tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
@@ -55,7 +55,7 @@ Necromancer.
 
 ### 4. The mercenary screen
 
-- **Status:** blocked by the user's ruling on a misread mercenary kind
+- **Status:** done
 - **Intent:** the loop reads the mercenary's name, kind and level as it reads the character
   sheet, and stores each hovered equipment slot's item under the mercenary, judging empty slots
   by their placeholder art as for the character.
