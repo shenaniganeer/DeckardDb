@@ -7,6 +7,13 @@ kind = "plain"
 entry = "tools/portal/serve.py"
 topics = "tools/portal/topics.py"
 
+# The cycle engine hands off, clears and resumes an armed session without the user.
+[portal.cycle]
+autohandoff = "tools/autohandoff.py"
+
+[handoff]
+autohandoff = "tools/autohandoff.py"
+
 [closeout]
 gates = ["uv", "run", "pytest", "-q", "-n", "4", "--durations=5"]
 gates-json = false
