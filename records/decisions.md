@@ -345,3 +345,9 @@ user keeps.
 The grail is worked out from the item store as it stands: a unique, set item or runeword is found
 while some character or shared tab of the account and realm holds it, and nothing records an item
 after it leaves. No found-log is kept.
+
+## The grail is a list of rare chase items, not every findable item (2026-12-16, User)
+
+`src/deckard/data/grail.toml` holds the user's holy grail list of rare uniques, set items and
+runewords, written by another agent to the format in docs/grail.md. Held items the list leaves out
+show in the Grail box as a count, listed when clicked.
