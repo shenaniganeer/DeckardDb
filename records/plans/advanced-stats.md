@@ -85,7 +85,10 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 5. Attributes from the sheet, and hard attribute points
 
-- **Status:** open
+- **Status:** blocked by a character sheet sample with a 9 in an attribute box: Windows' text
+  recognition reads 2 of the 4 numbers on `sheet-necromancer.png` and 1 of 4 on
+  `references/character.png` at 2x to 4x, so the numbers need digit templates, and the samples
+  show only 0 to 8
 - **Intent:** the sheet reader also reads strength, dexterity, vitality and energy, and the store
   keeps them with the class and level. `deckard.stats.hard_attributes` is each attribute less
   the items' bonuses and the class's starting value, failing as phase 3 does on an item it
@@ -97,7 +100,9 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 6. Passive skills and item auras
 
-- **Status:** open
+- **Status:** blocked by the user's ruling on skill attack speed and run speed: auras raise
+  `attackrate` and `velocitypercent`, skill stats apart from the items' attack speed and run/walk,
+  so this check's "adds its attack speed" cannot hold as written
 - **Intent:** the totals add the `passivestat` effects of the character's passive skills at
   their stored levels, the `aurastat` effects of auras items grant, and a class aura's only when
   `--aura` names it, evaluating the skills table's calc expressions (`ln`, `dm`, `par`) from the
