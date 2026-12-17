@@ -100,17 +100,26 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 6. Passive skills and item auras
 
-- **Status:** blocked by the user's ruling on skill attack speed and run speed: auras raise
-  `attackrate` and `velocitypercent`, skill stats apart from the items' attack speed and run/walk,
-  so this check's "adds its attack speed" cannot hold as written
-- **Intent:** the totals add the `passivestat` effects of the character's passive skills at
-  their stored levels, the `aurastat` effects of auras items grant, and a class aura's only when
-  `--aura` names it, evaluating the skills table's calc expressions (`ln`, `dm`, `par`) from the
-  skill's level and params.
-- **Files:** src/deckard/stats.py, tests/test_stats.py.
-- **Check:** `uv run pytest tests/test_stats.py` passes: Fade's or a passive resistance skill's
-  effect at a given level equals the game's published value, and an item's Fanaticism aura adds
-  its attack speed.
+- **Status:** open
+- **Intent:** `data/stats.toml` gains "Skill attack speed" (`attackrate`) and "Skill run speed"
+  (`velocitypercent`) (records/decisions.md, "Skill attack speed and skill run speed are figures
+  of their own"), and the totals add: the `passivestat` effects of the character's skills flagged
+  `passive` or `aura` in the skills table (Natural Resistance; a Paladin resist aura's passive
+  maximum resistance), at their level for the weapon set (hard points from `hard_skills` plus the
+  set's `item_skills`); the `aurastat` effects of auras items grant (`ModitemAura` lines: texts
+  the aura, number its level); and a class aura's only when `--aura` names it. Only auras that act
+  on the player count: in the skills table every Paladin aura on allies has bit 0x10000 of
+  `aurafilter` (73731, 73729) and none on enemies does (42371, 42883, 303747, 59270, 4354). One
+  aura from two sources counts once, at the higher level. The calc expressions take `lnXY`
+  (parX + (lvl-1)*parY), `dmXY` (parX + (parY-parX)*((110*lvl)//(lvl+6))//100), `parN`, `lvl`,
+  `min`, `max`, integer `+ - * /`, and `skill('Name'.blvl)` (hard points), through an AST walk
+  that refuses anything else, naming the skill.
+- **Files:** src/deckard/stats.py, src/deckard/data/stats.toml, docs/stats.md,
+  tests/test_stats.py.
+- **Check:** `uv run pytest tests/test_stats.py` passes: Natural Resistance at level 1 gives 12%
+  and at level 20 67% to each resistance; Salvation at level 1 gives 60%; an item's level 1
+  Fanaticism aura gives 14 skill attack speed and no item attack speed; Conviction from an item
+  changes no figure.
 
 ### 7. Hard skill points
 
