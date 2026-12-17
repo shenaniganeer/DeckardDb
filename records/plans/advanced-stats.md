@@ -35,7 +35,7 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 1. Every stat line in the item record
 
-- **Status:** open
+- **Status:** done
 - **Intent:** `deckard.item.build` adds `stats` to the record, every blue stat line the tooltip
   prints with its game string key and numbers, fixed stats and socket contents included, and
   `defense`, the number the tooltip's Defense line prints. `rolls` and `review` are unchanged.
