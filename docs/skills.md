@@ -9,8 +9,8 @@ page 3 is category 1. `uv run deckard-skills <class>` prints a class's tree.
 
 The tree prints beside each icon the skill's level with every item bonus counted, in blue when
 items raise it; a skill with no hard points shows an empty box whatever the +skills. The level is
-stored as printed, and hard points are worked out from it (records/decisions.md, "A skill's level
-is read from the tree; its hard points are the level less the items' +skills").
+stored as printed, and hard points are deduced from it (records/decisions.md, "The skill tree's
+number is the skill's level, and hard points are deduced from it").
 
 ## What the store keeps
 

@@ -3,10 +3,10 @@
 Docket entry: skill-trees-and-mercenary-screen. The capture loop reads item tooltips, the
 character sheet, the stash and the inventory; the chat cannot answer build or mercenary questions
 because the character's skills and the mercenary's level and gear are never read. The tree's
-number is a skill's level with item bonuses; hard points are worked out from it
-(records/decisions.md, "A skill's level is read from the tree; its hard points are the level less
-the items' +skills"). Samples: `samples/panels/skills-*.png` and `samples/panels/mercenary*.png`,
-one Necromancer.
+number is a skill's level with item bonuses; hard points are deduced from it
+(records/decisions.md, "The skill tree's number is the skill's level, and hard points are deduced
+from it"). Samples: `samples/panels/skills-*.png` and `samples/panels/mercenary*.png`, one
+Necromancer.
 
 ## Assumptions
 
@@ -42,20 +42,22 @@ one Necromancer.
 - **Check:** `uv run pytest tests/test_panels.py` passes, and `deckard-panels show` names the
   panel and tab on each new sample.
 
-### 3. Skill levels from the tree, hard points from the items
+### 3. Levels from the tree, hard points from the items
 
-- **Status:** blocked by phase 2
-- **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) and
-  stores a tab's levels once every box is seen, and `deckard.skills.hard` subtracts the `+skills`
-  rolls of the character's stored worn items and charms, giving nothing while any is unread.
+- **Status:** blocked by samples showing the digits 0 and 6 to 9
+- **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) with
+  digit templates learnt from the samples, and stores a tab's levels once every box is seen, and
+  `deckard.skills.hard_points` subtracts the `+skills` lines of the character's stored items,
+  failing with the item's name while one is unread.
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
-  tests/test_skills.py, tests/test_capture.py.
+  docs/skills.md, tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
-  sample tab's levels as the expected file gives them and subtracting on a hand-built store.
+  sample tab's levels as the expected file gives them and deducing hard points on a hand-built
+  store.
 
 ### 4. The mercenary screen
 
-- **Status:** blocked by phase 2
+- **Status:** blocked by the user's ruling on a misread mercenary kind
 - **Intent:** the loop reads the mercenary's name, kind and level as it reads the character
   sheet, and stores each hovered equipment slot's item under the mercenary, judging empty slots
   by their placeholder art as for the character.
