@@ -6,6 +6,7 @@
   #grail .head label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
   #grail .head input { padding: 0; }
   #gnote { font-size: 13px; color: #c9c9cf; margin: 0 0 8px; }
+  #gnote summary { cursor: pointer; }
   #ggroups h3 { font-size: 13px; margin: 10px 0 4px; font-weight: 600; }
   #ggroups .chips { display: flex; flex-wrap: wrap; gap: 3px; }
   #ggroups .chips span { font-size: 12px; padding: 1px 6px; border-radius: 3px; background: #33343a;
@@ -16,7 +17,7 @@
   <div class="head"><h2 style="margin:0">Grail</h2>
     <label><input type="checkbox" id="gmissing">Only missing</label></div>
   <div id="gkinds" class="tabrow"></div>
-  <p id="gnote"></p>
+  <div id="gnote"></div>
   <div id="ggroups"></div>
 </section>
 <script>
@@ -38,7 +39,7 @@
 
   function draw() {
     const kinds = el("gkinds"), note = el("gnote"), groups = el("ggroups");
-    kinds.replaceChildren(); groups.replaceChildren(); note.textContent = "";
+    kinds.replaceChildren(); groups.replaceChildren(); note.replaceChildren();
     if (!data) return;
     if (data.error) { note.textContent = data.error; return; }
     for (const [k, label] of Object.entries(KINDS)) {
@@ -48,10 +49,14 @@
       b.addEventListener("click", () => { localStorage.setItem("grailKind", k); draw(); });
       kinds.appendChild(b);
     }
-    const d = data.kinds[kind()], notes = [];
-    if (d.unnamed) notes.push(`${d.unnamed} unidentified with no name, not counted`);
-    if (d.off_list.length) notes.push("held but not on the list: " + d.off_list.join(", "));
-    note.textContent = notes.join(". ");
+    const d = data.kinds[kind()];
+    if (d.unnamed) note.append(`${d.unnamed} unidentified with no name, not counted. `);
+    if (d.off_list.length) {
+      const more = document.createElement("details"), sum = document.createElement("summary");
+      sum.textContent = `${d.off_list.length} held but not on the list`;
+      more.append(sum, d.off_list.join(", "));
+      note.append(more);
+    }
     const byGroup = new Map();
     for (const e of d.entries) {
       if (!byGroup.has(e.group)) byGroup.set(e.group, []);
