@@ -12,6 +12,11 @@ items raise it; a skill with no hard points shows an empty box whatever the +ski
 stored as printed, and hard points are deduced from it (records/decisions.md, "The skill tree's
 number is the skill's level, and hard points are deduced from it").
 
+The numbers are blue, 14 px tall, with digit tops on rows 400, 521, 638, 758, 878 and 996 and
+digits starting near x 1904, 2079 and 2252 for the three columns. Windows' text recognition reads
+almost none of them, even scaled up. Their glyphs have the stash count digits' shapes but larger
+(those are 13 px), so they need digit templates of their own.
+
 ## What the store keeps
 
 Besides the items (docs/capture.md), the store keeps, per account, realm and character:
