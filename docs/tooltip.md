@@ -218,3 +218,11 @@ skills, damage pairs, repair rate) and per-level lines are not checked.
 
 A superior item is checked against the superior mods. Magic, rare and crafted items keep every
 stat line with its numbers, unchecked: affix range checks are not built.
+
+Besides the rolls, every record keeps `stats`, each blue stat line the tooltip prints, fixed
+stats and socket contents included, with its game string key (the one that matched a prop, where
+the item has table entries), its numbers, the texts its placeholders matched (a skill's name) and
+`per_level` for a "(Based on Character Level)" line; a line no string writes has key `null`. The
+socket and ethereal lines are not stats. `defense` is the number the tooltip's Defense line
+prints, enhanced defense included (records/decisions.md, "An item record holds every stat line
+its tooltip prints").

@@ -185,3 +185,25 @@ def test_rolls_hold_variable_stats_with_their_range(samples):
     assert [(x["value"], x["range"]) for x in recs["shot-36"]["rolls"]] == [(9, [5, 15])]
     # Magic, rare and crafted items keep every stat line, with no range.
     assert [x["value"] for x in recs["shot-17"]["rolls"]] == [[6], [6], [3], [26], [27]]
+
+
+def test_stats_hold_every_blue_stat_line_and_the_printed_defense(samples):
+    tr = json.loads((samples / "expected" / "transcripts.json").read_text(encoding="utf-8"))
+    for shot, tips in tr.items():
+        for tip in tips:
+            rec = item.build(tip["lines"])
+            blue = ["".join(t for t, _ in ln) for ln in tip["lines"][1:]
+                    if ln and all(c == "blue" for _, c in ln)]
+            got = [s["line"] for s in rec["stats"]]
+            assert all(g in blue for g in got) and len(got) == len(set(got)), shot
+            # Only the socket and ethereal lines are left out.
+            assert len(blue) - len(got) <= 1 + rec["ethereal"], (shot, set(blue) - set(got))
+            # "Defense: 46" in white, or "Defense: " white and "164" blue when items raise it.
+            printed = [int(t[len("Defense: "):]) for ln in tip["lines"]
+                       if (t := "".join(s for s, _ in ln)).startswith("Defense: ")
+                       and t[len("Defense: "):].isdigit()]
+            assert rec.get("defense") == (printed[0] if printed else None), shot
+    girth = {s["line"]: s for s in item.build(tr["shot-15"][0]["lines"])["stats"]}
+    # A fixed stat of a set item, which `rolls` leaves out.
+    assert girth["+66 to Life"]["value"] == [66] and girth["+66 to Life"]["key"]
+    assert item.build(tr["shot-15"][0]["lines"])["defense"] == 164

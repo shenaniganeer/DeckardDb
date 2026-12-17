@@ -1,6 +1,7 @@
 # advanced-stats — feature: compute a character's advanced stats from class, level, gear, skills and attributes, and deduce hard points from the displayed values
 
-- **Status:** open
+- **Status:** planned
+- **Plan:** records/plans/advanced-stats.md
 - **Kind:** feature
 - **Tags:** design
 - **Impact:** development

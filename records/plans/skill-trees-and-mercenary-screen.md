@@ -46,7 +46,8 @@ Necromancer.
 
 - **Status:** done
 - **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) with
-  digit templates learnt from the samples, and stores a tab's levels once every box is seen.
+  digit templates learnt from the samples, and stores a tab's levels once every box is seen. Hard
+  points are deduced by the advanced-stats plan (user, 2026-12-17).
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
   docs/skills.md, tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
