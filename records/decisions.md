@@ -339,3 +339,9 @@ line, is written quoted as the game prints it, and the Chat page reports how man
 
 Harlequin Crest, never Shako: a full name cannot be misread, and nicknames would need a table the
 user keeps.
+
+## The grail counts an item while the account holds it (2026-12-16, User)
+
+The grail is worked out from the item store as it stands: a unique, set item or runeword is found
+while some character or shared tab of the account and realm holds it, and nothing records an item
+after it leaves. No found-log is kept.

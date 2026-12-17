@@ -1,6 +1,7 @@
 # grail-tracker — feature: grail tracker of uniques, sets and runewords found
 
-- **Status:** open
+- **Status:** planned
+- **Plan:** records/plans/grail-tracker.md
 - **Kind:** feature
 - **Tags:** design
 - **Impact:** development
