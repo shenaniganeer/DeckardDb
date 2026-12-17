@@ -46,7 +46,7 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 2. Vendor the class table
 
-- **Status:** open
+- **Status:** done
 - **Intent:** `charstats` joins the vendored d2data tables at the pinned commit, copied from that
   commit's `json/charstats.json`.
 - **Files:** src/deckard/tables.py, src/deckard/data/d2data/charstats.json.
