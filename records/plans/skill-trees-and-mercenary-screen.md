@@ -46,20 +46,12 @@ Necromancer.
 
 - **Status:** done
 - **Intent:** the loop reads each skill icon's number in the tree's boxes (`grids.toml`) with
-  digit templates learnt from the samples, and stores a tab's levels once every box is seen.
+  digit templates learnt from the samples, and stores a tab's levels once every box is seen. Hard
+  points are deduced by the advanced-stats plan (user, 2026-12-17).
 - **Files:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/data/grids.toml,
   docs/skills.md, tests/test_skills.py, tests/test_capture.py.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
   sample tab's levels as the expected file gives them.
-
-### 3b. Hard points from the items
-
-- **Status:** blocked by the user's ruling on which stored items' `+skills` count
-- **Intent:** `deckard.skills.hard_points` subtracts the `+skills` lines of the character's
-  stored items from each stored level, failing with the item's name while one is unread.
-- **Files:** src/deckard/skills.py, docs/skills.md, tests/test_skills.py.
-- **Check:** `uv run pytest tests/test_skills.py` passes, deducing hard points on a hand-built
-  store.
 
 ### 4. The mercenary screen
 

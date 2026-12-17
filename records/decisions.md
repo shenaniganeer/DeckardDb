@@ -360,6 +360,18 @@ hover skills for their tooltips. A skill's hard points are its level less the `+
 items the store holds for the character (all skills, class, tab and single skill), and the
 deduction fails, naming the item, while any of those items is unread.
 
+## Passive skills and item auras count in the totals, and a class aura only when named (2026-12-17, User)
+
+A character's advanced stats add its passive skills' effects and the auras its equipped items
+grant, which are always on. A class aura (a Paladin's) counts only when the player names it for
+the figures, since which one runs is a choice made in play.
+
+## Quest rewards are captured per character and the figures computed from them (2026-12-17, User)
+
+The Golden Bird's +20 life and Anya's +10 to all resistances, once per difficulty, are not on any
+item. The app captures which of those quests each character has done and computes life and
+resistances from them, rather than deducing them from the sheet's figures or leaving them out.
+
 ## A mercenary's kind is the one whose first word the level line holds (2026-12-17, User)
 
 Windows' OCR misreads the M of "Mercenary" on every sample ("DESERT ITIERCEN"ARY"), four edits

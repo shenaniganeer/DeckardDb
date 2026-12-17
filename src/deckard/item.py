@@ -42,6 +42,7 @@ _NOT_A_RANGE = {"hit-skill", "gethit-skill", "att-skill", "kill-skill", "death-s
                 "dmg-pois", "dmg-norm", "rep-dur", "rep-quant"}
 _SOCKETS = {"Socketable", "strItemModEtherealSocketed"}
 _ETHEREAL = {"strethereal", "strItemModEtherealSocketed"}
+_DEFENSE = "ItemStats1h"     # "Defense: %d", the armour's defense as the tooltip prints it
 
 
 @dataclass(frozen=True)
@@ -306,18 +307,30 @@ def _names_skill(code: str) -> bool:
     return st.get("descfunc") in (15, 16, 24, 27, 28)
 
 
+def _stat(text: str, m: lines.Match | None) -> dict:
+    """A stat line as the record's `stats` holds it; `key` is None for a line no string writes."""
+    out = {"line": text, "key": m.key if m else None, "value": list(m.numbers) if m else []}
+    if m and m.texts:
+        out["texts"] = list(m.texts)
+    if m and m.per_level:
+        out["per_level"] = True
+    return out
+
+
 def _check_rolls(stat_lines: list[str], tiers: list[list[Prop]], entry: str):
-    """Rolls and review entries for an item whose stats come from table entries. A line is
-    explained by the first tier that can write it."""
-    rolls, review = [], []
+    """Rolls, review entries and stats for an item whose stats come from table entries. A line
+    is explained by the first tier that can write it."""
+    rolls, review, stats = [], [], []
     used: set[int] = set()
     for text in stat_lines:
         ms = lines.match(text)
         if not ms:
             review.append({"line": text, "reason": "matches no game string"})
+            stats.append(_stat(text, None))
             continue
         m, hit = next(((m, h) for props in tiers for m in ms
                        if (h := _hits(m, props, used))), (None, []))
+        stats.append(_stat(text, m or ms[0]))
         if not hit:
             review.append({"line": text, "reason": f"matches no property of {entry}"})
             continue
@@ -336,19 +349,20 @@ def _check_rolls(stat_lines: list[str], tiers: list[list[Prop]], entry: str):
                 rolls.append({"line": text, "key": m.key, "value": value, "range": [lo, hi]})
             if not lo <= value <= hi:
                 review.append({"line": text, "reason": f"{value} lies outside {lo}-{hi}"})
-    return rolls, review
+    return rolls, review, stats
 
 
 def _all_rolls(stat_lines: list[str]):
-    """Rolls and review entries for an item whose stats are all variable."""
-    rolls, review = [], []
+    """Rolls, review entries and stats for an item whose stats are all variable."""
+    rolls, review, stats = [], [], []
     for text in stat_lines:
         ms = lines.match(text)
+        stats.append(_stat(text, ms[0] if ms else None))
         if ms:
             rolls.append({"line": text, "key": ms[0].key, "value": list(ms[0].numbers)})
         else:
             review.append({"line": text, "reason": "matches no game string"})
-    return rolls, review
+    return rolls, review, stats
 
 
 def _one(rows: list[dict], what: str, name: str) -> dict:
@@ -472,10 +486,15 @@ def build(tip_lines: list) -> dict:
         if rarity == "superior":
             tiers = [_quality_props(code, 0)]
 
-    ethereal, sockets = False, 0
+    ethereal, sockets, defense = False, 0, None
     stat_lines = []
     for line in tip_lines[head:]:
-        if not line or any(c != "blue" for _, c in line):
+        if not line:
+            continue
+        if any(c != "blue" for _, c in line):
+            if defense is None:
+                defense = next((m.numbers[0] for m in lines.match(_text(line))
+                                if m.key == _DEFENSE and m.numbers), None)
             continue
         text = _text(line)
         keys = {m.key: m for m in lines.match(text)}
@@ -489,11 +508,13 @@ def build(tip_lines: list) -> dict:
     if rarity in ("unique", "set") and not unid:
         tiers = _entry_tiers(entries, stat_lines, rarity, name, _socket_props(runes, code))
     if tiers is not None:
-        rolls, more = _check_rolls(stat_lines, tiers, name)
+        rolls, more, stats = _check_rolls(stat_lines, tiers, name)
     else:
-        rolls, more = _all_rolls(stat_lines)
+        rolls, more, stats = _all_rolls(stat_lines)
     out = {"name": name, "base": base, "code": code, "rarity": rarity, "ethereal": ethereal,
-           "sockets": sockets, "rolls": rolls, "review": review + more}
+           "sockets": sockets, "rolls": rolls, "review": review + more, "stats": stats}
+    if defense is not None:
+        out["defense"] = defense
     if unid:
         out |= {"unidentified": True, "candidates": candidates}
     return out
