@@ -7,9 +7,10 @@ vendored `skilldesc` table (`SkillPage`, `SkillRow`, `SkillColumn`), named by th
 A tab's name is the game's skill category; `skilldesc` numbers its pages the other way round, so
 page 3 is category 1. `uv run deckard-skills <class>` prints a class's tree.
 
-A skill's level is its hard points plus the `+skills` of the character's stored items, not read
-from its tooltip (records/decisions.md, "A skill's level is its hard points plus the stored
-items' +skills").
+The number under a skill icon is the skill's level, items' `+skills` included; its hard points
+are that level less the `+skills` of the character's stored items, never read from its tooltip
+(records/decisions.md, "The skill tree's number is the skill's level, and hard points are
+deduced from it").
 
 ## What the store keeps
 
