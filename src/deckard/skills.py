@@ -7,7 +7,6 @@ column (docs/skills.md).
 
 import argparse
 import json
-import re
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -17,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from deckard import item, tables
+from deckard import tables
 
 ROWS, COLUMNS, TABS = 6, 3, 3
 DATA = Path(__file__).parent / "data"
@@ -96,75 +95,6 @@ def shown(cls: str, index: int) -> dict[tuple[int, int], str]:
         d = desc.get(row.get("skilldesc"))
         if row.get("charclass") == code and d and d.get("SkillPage") == page:
             out[(d["SkillRow"], d["SkillColumn"])] = strings[d["str name"]]
-    return out
-
-
-ALL_SKILLS = {"ModStr3k", "strModAllSkillLevels"}     # "+N to All Skills" keys
-SINGLE = "ItemModifierClassSkill"                      # "+N to <skill> (<class> Only)"
-SINGLE_LINE = re.compile(r"[+-]\d+ to (.+) \((\w+) Only\)")
-HANDS = ("right hand", "left hand")
-
-
-def _tab_of(key: str, cls: str) -> str:
-    """The class's tab a "+N to <tab> Skills" line names: the tab sharing the most of its words.
-    The line's words differ from the tab's ("Cold Skills" for Cold Spells, "Masteries" for
-    Combat Masteries)."""
-    words = set(tables.strings()[key].split()) - {"%+d", "+%d", "to", "Skills"}
-    named = lambda tab: set(tab.split()) - {"Skills"}
-    score = lambda tab: len(words & named(tab)) / len(words | named(tab))
-    best = max(tabs(cls), key=score)
-    if not score(best):
-        raise ValueError(f"{key} names no {cls} tab")
-    return best
-
-
-def bonus(cls: str, skill: Skill, record: dict) -> int:
-    """The levels the item's `+skills` lines add to one of the class's skills."""
-    n = 0
-    for roll in record["rolls"]:
-        key, line = roll["key"], roll["line"]
-        if key in ALL_SKILLS:
-            n += roll["value"]
-        elif key in item._CLASS_SKILL_KEYS and f"{cls} Skill" in line:
-            n += roll["value"]
-        elif key.startswith("StrSklTabItem") and line.endswith(f"({cls} Only)") \
-                and _tab_of(key, cls) == skill.tab:
-            n += roll["value"]
-        elif key == SINGLE and (m := SINGLE_LINE.fullmatch(line)) \
-                and (m[1], m[2]) == (skill.name, cls):
-            n += roll["value"]
-    return n
-
-
-def bonus_items(stored: dict, who: tuple, active: str | None) -> list[dict]:
-    """The items whose `+skills` the tree's levels include (records/decisions.md, "Hard points
-    subtract worn gear in the active weapon set and inventory charms"): equipped items, of the
-    hands only those of weapon set `active`, and the inventory's charms. `stored` is
-    Store.tabs(), `who` (account, realm, character)."""
-    if active is None:
-        raise ValueError(f"{who[2]}: no weapon set has been seen active")
-    if (*who, "inventory", "") not in stored:
-        raise ValueError(f"{who[2]}: the inventory has not been read")
-    worn = [rec for slot, (rec, _) in stored.get((*who, "equipped", ""), {}).items()
-            if not slot.startswith(HANDS) or slot.endswith(f" {active}")]
-    charms = [rec for rec, _ in stored[(*who, "inventory", "")].values()
-              if rec["base"].endswith(" Charm")]
-    return worn + charms
-
-
-def hard_points(cls: str, levels: dict[str, int], items: list[dict]) -> dict[str, int]:
-    """Each skill's level less the `items`' `+skills` for it. An unidentified item, whose lines
-    are unknown, raises with its base; so does a skill left below 1, since the tree prints no
-    number for a skill without hard points."""
-    for record in items:
-        if not record["name"]:
-            raise ValueError(f"an unidentified {record['base']} hides its +skills")
-    by_name = {s.name: s for s in tree(cls)}
-    out = {}
-    for name, n in levels.items():
-        out[name] = n - sum(bonus(cls, by_name[name], r) for r in items)
-        if out[name] < 1:
-            raise ValueError(f"{name}: level {n} less item +skills leaves {out[name]}")
     return out
 
 

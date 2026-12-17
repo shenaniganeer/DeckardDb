@@ -52,15 +52,6 @@ Necromancer.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
   sample tab's levels as the expected file gives them.
 
-### 3b. Hard points from the items
-
-- **Status:** done
-- **Intent:** `deckard.skills.hard_points` subtracts the `+skills` lines of the character's
-  stored items from each stored level, failing with the item's name while one is unread.
-- **Files:** src/deckard/skills.py, docs/skills.md, tests/test_skills.py.
-- **Check:** `uv run pytest tests/test_skills.py` passes, deducing hard points on a hand-built
-  store.
-
 ### 3c. White numbers
 
 - **Status:** blocked by a skill tree sample whose numbers are white (a character wearing no

@@ -367,12 +367,6 @@ from the name, beyond the class's three. The four kinds' first words (Rogue, Des
 Barbarian) are distinct, so the kind is the one whose first word the level line holds; a line
 holding none, or more than one, raises.
 
-## Hard points subtract worn gear in the active weapon set and inventory charms (2026-12-17, User)
-
-The `+skills` that the tree's numbers include are taken from the character's equipped items,
-with the hands of the weapon set last seen active, and every charm in the inventory; stash items
-do not count. With no weapon set seen, or the inventory not read, the deduction raises.
-
 ## A skill tree number may be white (2026-12-17, User)
 
 The tree prints a character's levels in white when no item adds to its skills, and those are
