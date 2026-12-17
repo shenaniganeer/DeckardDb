@@ -51,6 +51,8 @@ A frameless tooltip whose side lies over empty, near-black cells shows no edge t
 tooltip found and a grid item hovered, the loop asks `tooltip.near` for one directly above or below
 that item with the unseen side mirrored about the item's centre, and files the item only if it
 proves centred under the box (ruling in records/decisions.md; sample shot-47, the Horadric Cube).
+Its sides are then snapped like any frameless box's: the reader places lines from the top, so a
+top one pixel off misreads every line.
 
 ## Weapon sets
 

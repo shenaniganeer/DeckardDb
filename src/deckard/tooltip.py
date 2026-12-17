@@ -404,7 +404,8 @@ def _frameless(rgb: np.ndarray, R: np.ndarray, beside: tuple[int, int, int, int]
                               bottom_by_reference, boxes_ok))
     if beside is not None:
         bx0, by0, bx1, by1 = beside
-        return shift(_mirrored((max(CLEAR - ox, 0), min(Wf - 1 - CLEAR - ox, L.shape[1] - 1)),
+        return shift(_snap(D, U, box) for box in
+                     _mirrored((max(CLEAR - ox, 0), min(Wf - 1 - CLEAR - ox, L.shape[1] - 1)),
                                (bx0 - ox, by0 - oy, bx1 - ox, by1 - oy),
                                left, right, top, bottom, bottom_by_reference, boxes_ok))
 
