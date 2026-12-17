@@ -53,6 +53,17 @@ Necromancer.
 - **Check:** `uv run pytest tests/test_skills.py tests/test_capture.py` passes, reading every
   sample tab's levels as the expected file gives them.
 
+### 3c. White numbers
+
+- **Status:** blocked by a skill tree sample whose numbers are white (a character wearing no
+  `+skills` item)
+- **Intent:** `skills.read` reads white numbers as it reads blue ones (records/decisions.md, "A
+  skill tree number may be white"), from templates learnt on that sample.
+- **Files:** src/deckard/skills.py, src/deckard/data/skill_digits.npz, docs/skills.md,
+  tests/test_skills.py.
+- **Check:** `uv run pytest tests/test_skills.py` passes with the white sample in
+  samples/expected/skills.json.
+
 ### 4. The mercenary screen
 
 - **Status:** done

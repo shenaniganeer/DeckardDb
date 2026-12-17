@@ -392,6 +392,11 @@ from the name, beyond the class's three. The four kinds' first words (Rogue, Des
 Barbarian) are distinct, so the kind is the one whose first word the level line holds; a line
 holding none, or more than one, raises.
 
+## A skill tree number may be white (2026-12-17, User)
+
+The tree prints a character's levels in white when no item adds to its skills, and those are
+read too.
+
 ## An item record holds every stat line its tooltip prints (2026-12-17, User)
 
 Totals and deductions (the advanced stats) add up the lines the tooltip prints, fixed stats
