@@ -1,6 +1,28 @@
+import json
+
+import numpy as np
 import pytest
+from PIL import Image
 
 from deckard import skills
+
+
+def test_every_sample_tab_reads_its_checked_levels(samples):
+    """samples/expected/skills.json: each skill tree sample's levels by "row,column"; every other
+    box is empty."""
+    expected = json.loads((samples / "expected" / "skills.json").read_text(encoding="utf-8"))
+    digits = skills.load()
+    for name, levels in expected.items():
+        rgb = np.asarray(Image.open(samples / "panels" / f"{name}.png").convert("RGB"))
+        got = {f"{r},{c}": n for (r, c), n in skills.read(rgb, digits).items() if n}
+        assert got == levels, name
+
+
+def test_the_leftmost_tab_is_the_classes_first_screen_tab():
+    assert skills.shown("Sorceress", 0)[(1, 3)] == "Frozen Armor"
+    assert skills.shown("Paladin", 2)[(6, 2)] == "Fist of the Heavens"
+    # The Warlock's leftmost tab, labelled Chaos on screen, holds Sigil: Lethargy.
+    assert skills.shown("Warlock", 0)[(2, 2)] == "Sigil: Lethargy"
 
 
 @pytest.mark.parametrize("cls", sorted(skills.codes()))
