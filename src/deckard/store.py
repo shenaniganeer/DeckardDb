@@ -34,10 +34,45 @@ CREATE TABLE IF NOT EXISTS progress (   -- a grid tab whose occupied cells are n
     cells     TEXT NOT NULL,    -- JSON {'column,row': latest state, e empty or o occupied}
     read      TEXT NOT NULL,    -- JSON list of the item cells read in this pass
     PRIMARY KEY (account, realm, character, container, tab)
+);
+CREATE TABLE IF NOT EXISTS sheet (      -- a character as its sheet last read
+    account   TEXT NOT NULL,
+    realm     TEXT NOT NULL,
+    character TEXT NOT NULL,
+    class     TEXT NOT NULL,    -- the game's class name
+    level     INTEGER NOT NULL,
+    PRIMARY KEY (account, realm, character)
+);
+CREATE TABLE IF NOT EXISTS skill (      -- hard points, from a fully read skill tree tab
+    account   TEXT NOT NULL,
+    realm     TEXT NOT NULL,
+    character TEXT NOT NULL,
+    tab       TEXT NOT NULL,
+    skill     TEXT NOT NULL,    -- as the game prints it
+    hard      INTEGER NOT NULL,
+    PRIMARY KEY (account, realm, character, skill)
+);
+CREATE TABLE IF NOT EXISTS mercenary (  -- a character's mercenary; its items are container 'mercenary'
+    account   TEXT NOT NULL,
+    realm     TEXT NOT NULL,
+    character TEXT NOT NULL,
+    name      TEXT NOT NULL,
+    kind      TEXT NOT NULL,    -- as the mercenary screen prints it
+    level     INTEGER NOT NULL,
+    PRIMARY KEY (account, realm, character)
 )
 """
 _COLUMNS = ("account", "realm", "character", "container", "tab", "cell", "name", "base", "rarity", "flags",
             "rolls", "quantity")
+# The state file's sections after the items: heading, column line, query.
+_SECTIONS = (
+    ("Characters", "account|realm|character|class|level",
+     "SELECT account, realm, character, class, level FROM sheet ORDER BY 1, 2, 3"),
+    ("Skills", "account|realm|character|tab|skill|hard points",
+     "SELECT account, realm, character, tab, skill, hard FROM skill ORDER BY 1, 2, 3, 4, 5"),
+    ("Mercenaries", "account|realm|character|name|kind|level",
+     "SELECT account, realm, character, name, kind, level FROM mercenary ORDER BY 1, 2, 3"),
+)
 
 
 @dataclass(frozen=True)
@@ -111,13 +146,66 @@ class Store:
             out.setdefault(tuple(key), {})[cell] = (json.loads(record), quantity)
         return out
 
+    def put_sheet(self, account: str, realm: str, character: str, cls: str, level: int):
+        """Records a character's class and level, rewriting the state file only on a change."""
+        key = (account, realm, character)
+        if self.sheets().get(key) == (cls, level):
+            return
+        with self.con:
+            self.con.execute("INSERT OR REPLACE INTO sheet VALUES (?, ?, ?, ?, ?)",
+                             (*key, cls, level))
+        self.write_state()
+
+    def sheets(self) -> dict[tuple, tuple[str, int]]:
+        """Every character's (class, level), by (account, realm, character)."""
+        return {tuple(key): (cls, level) for *key, cls, level in
+                self.con.execute("SELECT account, realm, character, class, level FROM sheet")}
+
+    def replace_skill_tab(self, account: str, realm: str, character: str, tab: str,
+                          points: dict[str, int]):
+        """Replaces a fully read skill tree tab's hard points, by skill name; a skill with none
+        is left out."""
+        key = (account, realm, character)
+        with self.con:
+            self.con.execute("DELETE FROM skill WHERE account=? AND realm=? AND character=? AND "
+                             "tab=?", (*key, tab))
+            self.con.executemany("INSERT OR REPLACE INTO skill VALUES (?, ?, ?, ?, ?, ?)",
+                                 [(*key, tab, name, hard) for name, hard in points.items() if hard])
+        self.write_state()
+
+    def skills(self) -> dict[tuple, dict[str, tuple[str, int]]]:
+        """Every character's hard points by (account, realm, character), then by skill:
+        (tab, hard points)."""
+        out: dict[tuple, dict[str, tuple[str, int]]] = {}
+        for *key, tab, name, hard in self.con.execute(
+                "SELECT account, realm, character, tab, skill, hard FROM skill ORDER BY tab, skill"):
+            out.setdefault(tuple(key), {})[name] = (tab, hard)
+        return out
+
+    def put_mercenary(self, account: str, realm: str, character: str, name: str, kind: str,
+                      level: int):
+        """Records a character's mercenary, rewriting the state file only on a change."""
+        key = (account, realm, character)
+        if self.mercenaries().get(key) == (name, kind, level):
+            return
+        with self.con:
+            self.con.execute("INSERT OR REPLACE INTO mercenary VALUES (?, ?, ?, ?, ?, ?)",
+                             (*key, name, kind, level))
+        self.write_state()
+
+    def mercenaries(self) -> dict[tuple, tuple[str, str, int]]:
+        """Every character's mercenary (name, kind, level), by (account, realm, character)."""
+        return {tuple(key): (name, kind, level) for *key, name, kind, level in self.con.execute(
+            "SELECT account, realm, character, name, kind, level FROM mercenary")}
+
     def _insert(self, p: Place, record: dict, quantity: int):
         self.con.execute("INSERT OR REPLACE INTO item VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (p.account, p.realm, p.character, p.container, p.tab, p.cell, quantity,
                           json.dumps(record, ensure_ascii=False)))
 
     def write_state(self):
-        """Rewrites the state file: one pipe-delimited line per stored item."""
+        """Rewrites the state file: one pipe-delimited line per stored item, then the characters,
+        their hard skill points and their mercenaries, each under its own heading."""
         rows = self.con.execute("SELECT account, realm, character, container, tab, cell, quantity, "
                                 "record FROM item "
                                 "ORDER BY account, realm, character, container, tab, cell")
@@ -127,6 +215,11 @@ class Store:
             out.append("|".join([account, realm, character, container, tab, cell]
                                 + _line(json.loads(record))
                                 + [str(quantity)]))
+        for heading, columns, query in _SECTIONS:
+            rows = self.con.execute(query).fetchall()
+            if rows:
+                out += ["", f"## {heading}", "", columns]
+                out += ["|".join(map(str, row)) for row in rows]
         tmp = self.state.with_suffix(".tmp")
         tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
         tmp.replace(self.state)

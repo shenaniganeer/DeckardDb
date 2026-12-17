@@ -20,7 +20,7 @@ level is its hard points plus the stored items' +skills").
 
 ### 1. Store the class, skills and mercenary
 
-- **Status:** open
+- **Status:** done
 - **Intent:** `deckard.skills.tree(cls)` places each class's skills by tab, row and column from
   `skilldesc`, and the store keeps each character's class and level (from the sheet the loop
   already reads), its skills' hard points, and its mercenary's name, kind, level and items
