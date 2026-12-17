@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -17,6 +19,19 @@ EXPECTED = {
 def test_reads_every_character_sheet(samples):
     got = {f: sheet.read(np.asarray(Image.open(samples / f).convert("RGB"))) for f in EXPECTED}
     assert got == EXPECTED
+
+
+def test_an_underscore_is_read_from_the_gap_between_words():
+    """OCR reads Umple_Nu as two words; a bright bar along the bottom of the gap is its
+    underscore, as on the selection screen's frame of that character."""
+    def word(text, x, w):
+        return SimpleNamespace(text=text, bounding_rect=SimpleNamespace(x=x, y=10, width=w,
+                                                                         height=30))
+    grey = np.full((60, 200), 80, np.uint8)
+    grey[44:46, 60:90] = 240                 # 4 px below the words' bottoms, across the gap
+    assert sheet._joined([word("UmpLE", 0, 60), word("Nu", 90, 30)], grey) == "UmpLE_Nu"
+    assert sheet._joined([word("Z", 120, 20), word("LECH", 150, 40)], grey) == "Z LECH"
+    assert sheet._character("UmpLE_Nu", "LEVEL I DRUID") == sheet.Character("UMPLE_NU", 1, "Druid")
 
 
 def test_a_misread_class_is_the_closest_class_name():
