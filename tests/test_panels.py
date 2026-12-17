@@ -71,11 +71,23 @@ def test_names_the_character_selection_screen(samples):
     assert got == panels.Panels(menu=True)
 
 
+def test_names_the_skill_tree_tab_and_the_mercenary_screen(samples):
+    anchors = panels.load()
+    expected = {"skills-summoning": panels.Panels(right="skills", skill_tab=0),
+                "skills-poison-and-bone": panels.Panels(right="skills", skill_tab=1),
+                "skills-curses": panels.Panels(right="skills", skill_tab=2),
+                "mercenary": panels.Panels("mercenary", "skills", skill_tab=2),
+                "mercenary-hover": panels.Panels("mercenary", "skills", skill_tab=2),
+                "mercenary-empty": panels.Panels("mercenary", "inventory")}
+    got = {n: panels.detect(_rgb(samples / "panels" / f"{n}.png"), anchors) for n in expected}
+    assert got == expected
+
+
 def test_anchors_rebuild_from_the_samples(samples):
     """The committed anchors are what `deckard-panels build` cuts from the sample library."""
     refs = {p.stem: _rgb(p) for p in (samples / "references").glob("*.png")}
-    refs["cube"] = _rgb(samples / "panels" / "cube.png")
-    refs["menu"] = _rgb(samples / "panels" / "menu.png")
+    for name in ["cube", "menu", *panels.SKILL_REFS, "mercenary", "mercenary-empty"]:
+        refs[name] = _rgb(samples / "panels" / f"{name}.png")
     refs["none-0"] = _rgb(samples / "screens" / "shot-42.png")
     pages = {1: _rgb(samples / "screens" / "shot-07.png"), 2: refs["stash-shared"],
              3: _rgb(samples / "screens" / "shot-06.png"),

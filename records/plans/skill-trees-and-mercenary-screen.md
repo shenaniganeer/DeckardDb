@@ -34,7 +34,7 @@ one Necromancer.
 
 ### 2. Name the skill tree and the mercenary screen
 
-- **Status:** open
+- **Status:** done
 - **Intent:** `deckard.panels` names the skill tree with its lit tab and the mercenary screen,
   from new variants in `panels.npz` whose rebuild command docs/panels.md gives.
 - **Files:** src/deckard/panels.py, src/deckard/data/panels.npz, docs/panels.md,
