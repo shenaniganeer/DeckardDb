@@ -50,7 +50,8 @@ def test_names_every_reference(samples):
         else:
             assert got == panels.Panels(**{"character": {"left": "character"},
                                            "character-advanced": {"left": "character"},
-                                           "inventory": {"right": "inventory"}}[name]), name
+                                           "inventory": {"right": "inventory"},
+                                           "cube": {"left": "cube", "right": "inventory"}}[name]), name
 
 
 def test_reads_every_shared_page(samples):

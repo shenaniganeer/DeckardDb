@@ -19,7 +19,11 @@ A tooltip scales the brightness of everything under it by 0.47 in every channel,
    matches is a candidate side. Boxes are assembled from left, right, top and bottom lines, and
    each side needs enough matches along its own span.
 2. **The reference.** A screenshot of the same panel with no tooltip (`samples/references`,
-   pixel-aligned with the samples) is the one the frame matches most. Against it, a pixel is
+   pixel-aligned with the samples) is the one the frame matches most among those showing the left
+   panel and stash tab `deckard.panels` detects on the frame (a reference's file stem names them:
+   `stash-<tab>`, `character...`, `cube`, `inventory`); a panel or tab the frame cannot name rules
+   nothing out, and no reference fitting is an error. Chosen by look alone, the Cube's reference
+   won on some shared stash frames and gave false boxes. Against it, a pixel is
    darkened (frame/reference 0.36-0.60) or unchanged (within 6%). A box is kept when its interior
    is darkened and, on each side, the strip just inside is darkened and the strip just outside
    unchanged. This check rejects the stash grid and the slot boxes, which the adjacent-pixel

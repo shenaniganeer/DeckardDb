@@ -175,23 +175,50 @@ RED_CELL = (110, 18, 20)       # a grid cell's background under an item the char
 RED_GB = 0.4                   # a red cell pixel's green and blue are at most this share of its red
 
 
+@cache
+def _anchors():
+    from deckard import panels
+    return panels.load()
+
+
 def _brightness(rgb: np.ndarray) -> np.ndarray:
     return rgb.astype(np.float32).mean(2)
 
 
+def _shows(name: str) -> tuple[str | None, str | None]:
+    """(left panel, stash tab) a reference screenshot shows, from its file stem: stash-<tab>,
+    character..., cube or inventory (no left panel)."""
+    if name.startswith("stash-"):
+        return "stash", name[len("stash-"):]
+    if name.startswith("character"):
+        return "character", None
+    if name in ("cube", "inventory"):
+        return (None if name == "inventory" else name), None
+    raise ValueError(f"reference screenshot {name!r} names no panel this module knows")
+
+
 def _reference(rgb: np.ndarray, references: dict[str, np.ndarray]) -> np.ndarray:
-    """The reference panel the frame matches most, counted on every fourth pixel."""
+    """The reference panel the frame matches most, counted on every fourth pixel, among those
+    showing the left panel and stash tab `deckard.panels` detects; a panel or tab it cannot name
+    rules nothing out (docs/tooltip.md, "Frameless tooltips", step 2)."""
+    from deckard import panels
     shape = next(iter(references.values())).shape
     if rgb.shape[:2] != shape:
         raise ValueError(f"frame is {rgb.shape[1]}x{rgb.shape[0]}; references are "
                          f"{shape[1]}x{shape[0]}")
+    p = panels.detect(rgb, _anchors())
+    fit = [R for name, R in references.items()
+           if (p.left is None or _shows(name)[0] == p.left)
+           and (p.tab is None or _shows(name)[1] == p.tab)]
+    if not fit:
+        raise ValueError(f"no reference screenshot shows {p}")
     Ls = _brightness(rgb[::4, ::4])
 
     def same(R):
         Rs = R[::4, ::4]
         return int(((Rs >= REF_MIN) & (np.abs(Ls / np.maximum(Rs, 1) - 1) < SAME)).sum())
 
-    R = max(references.values(), key=same)
+    R = max(fit, key=same)
     # The references' grid cells are empty, too dark to compare; a cell under an item the
     # character cannot use is drawn RED_CELL, so its red pixels, darkened or not, compare to that.
     a = rgb.astype(np.int16)
