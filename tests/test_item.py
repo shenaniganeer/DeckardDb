@@ -52,9 +52,14 @@ IDENTITY = {
     "shot-52": ("Superior Mage Plate", "xtp", "superior", False, 3),
     "shot-53": ("Superior Dusk Shroud", "uui", "superior", False, 4),
     "shot-55": ("Doom Fist", "9ar", "rare", False, 0),
+    "shot-56": ("Aldur's Rhythm", "9mt", "set", False, 3),
+    "shot-57": ("Cerebus' Bite", "drb", "unique", False, 0),
 }
 # The magic find of the gem in Arreat's Face's socket is no property of the unique.
-REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"]}
+REVIEW = {"shot-01": ["24% Better Chance of Getting Magic Items"],
+          # Damage from what fills Aldur's Rhythm's sockets, and a blunt weapon's bonus against
+          # undead, which the item tables do not hold.
+          "shot-56": ["Adds 40-62 damage", "+50% Damage to Undead"]}
 
 
 def _records(samples):
