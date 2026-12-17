@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from deckard import item, skills, stats, tables
+from deckard import item, lines, skills, stats, tables
 
 KEY = ("Acct", "Online SC", "Kiss")
 
@@ -57,6 +57,43 @@ def test_set_pieces_earn_their_partial_and_full_set_bonuses():
                                                      "Lightning resistance": 50}
     two = [("belt", _piece("Trang-Oul's Girth")), ("body armor", _piece("Trang-Oul's Scales"))]
     assert not any(stats.items(_tabs(equipped=two), *KEY, "I").values())
+
+
+def _magic(code, *texts):
+    """A magic item's record whose stats are these lines, keyed as the record builder keys them."""
+    return {"name": "", "base": code, "code": code, "rarity": "magic", "ethereal": False,
+            "sockets": 0, "rolls": [], "review": [],
+            "stats": [item._stat(t, lines.match(t)[0]) for t in texts]}
+
+
+NECRO = {"Bone Spear": ("Poison and Bone", 12), "Raise Skeleton": ("Summoning", 4),
+         "Amplify Damage": ("Curses", 3)}
+
+
+def test_hard_skills_take_off_every_kind_of_plus_skills():
+    tabs = _tabs(equipped=[("amulet", _magic("amu", "+2 to Necromancer Skill Levels")),
+                           ("right hand I", _magic("wnd", "+3 to Poison and Bone Skills "
+                                                   "(Necromancer Only)")),
+                           ("right hand II", _magic("wnd", "+1 to All Skills"))],
+                 inventory=[("0,0", _magic("cm3", "+1 to Summoning Skills (Necromancer Only)")),
+                            ("1,0", _magic("cm1", "+2 to Bone Spear (Necromancer Only)"))])
+    # Set I: Bone Spear 2+3+2, Raise Skeleton 2+1, Amplify Damage 2. Set II would leave Amplify
+    # Damage no hard point (2+1 of 3).
+    assert stats.hard_skills(tabs, NECRO, *KEY, "Necromancer") == (
+        "I", {"Bone Spear": 5, "Raise Skeleton": 1, "Amplify Damage": 1})
+
+
+def test_hard_skills_fail_when_the_weapon_set_cannot_be_told():
+    both = _tabs(equipped=[("right hand I", _magic("wnd", "+1 to All Skills")),
+                           ("right hand II", _magic("wnd", "+2 to Curses (Necromancer Only)"))])
+    with pytest.raises(stats.StatsError, match="both weapon sets fit"):
+        stats.hard_skills(both, NECRO, *KEY, "Necromancer")
+    neither = _tabs(equipped=[("amulet", _magic("amu", "+3 to Necromancer Skill Levels"))])
+    with pytest.raises(stats.StatsError, match="neither weapon set"):
+        stats.hard_skills(neither, NECRO, *KEY, "Necromancer")
+    # A swap with no +skills gives the same points either way.
+    same = _tabs(equipped=[("amulet", _magic("amu", "+1 to Necromancer Skill Levels"))])
+    assert stats.hard_skills(same, NECRO, *KEY, "Necromancer")[0] == "I and II"
 
 
 def test_an_item_that_cannot_be_counted_is_named(records):

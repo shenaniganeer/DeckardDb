@@ -6,12 +6,13 @@ item record holds every stat line its tooltip prints").
 """
 
 import argparse
+import re
 import sys
 import tomllib
 from functools import cache
 from pathlib import Path
 
-from deckard import tables
+from deckard import skills, tables
 from deckard.store import Store
 
 FIGURES = Path(__file__).parent / "data" / "stats.toml"
@@ -215,6 +216,111 @@ def items(tabs: dict, account: str, realm: str, character: str,
     if problems:
         raise StatsError(f"{character}'s stats cannot be totalled:\n" + "\n".join(problems))
     return totals
+
+
+SKILL_KEYS = ("ItemModifierClassSkill", "ItemModifierNonClassSkill")   # "+3 to Bone Spear"
+ALL_SKILLS = "ModStr3k"                                                 # "+2 to All Skills"
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.split()).lower()
+
+
+def _wording(key: str) -> str:
+    """A game string's words without its number placeholder: several keys print one wording
+    ("ModStre8o" and "StrSklTabItem7" are both "+%d to Poison and Bone Skills")."""
+    return _norm(re.sub(r"%\+?d|\+", "", tables.strings().get(key, "")))
+
+
+@cache
+def _wordings() -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for key in tables.strings():
+        out.setdefault(_wording(key), []).append(key)
+    return out
+
+
+@cache
+def _class_keys(cls: str) -> tuple[frozenset[str], dict[str, str]]:
+    """The string keys that write the class's all-skills lines, and those that write its tab
+    lines with the tab each names."""
+    row = tables.table("charstats")[cls]
+    alls = frozenset(k for key in (row["StrAllSkills"], ALL_SKILLS)
+                     for k in _wordings()[_wording(key)])
+    tabs = {}
+    for i in range(1, skills.TABS + 1):
+        wording = _wording(row[f"StrSkillTab{i}"])
+        named = [t for t in skills.tabs(cls) if _norm(t) in wording]
+        if len(named) != 1:
+            raise KeyError(f"{cls}'s tab string {row[f'StrSkillTab{i}']} names {len(named)} tabs")
+        tabs |= dict.fromkeys(_wordings()[wording], named[0])
+    return alls, tabs
+
+
+def _line_skills(rec: dict, where: str, cls: str) -> list[tuple[str, str, int]]:
+    """(kind, what, levels) for each +skills line of a record: kind "all", "tab" (what is the
+    tab) or "skill" (what is the skill, lower case)."""
+    all_keys, tab_keys = _class_keys(cls)
+    out = []
+    for s in rec["stats"]:
+        kind = ("all" if s["key"] in all_keys else "tab" if s["key"] in tab_keys
+                else "skill" if s["key"] in SKILL_KEYS else None)
+        if kind is None:
+            continue
+        if len(s["value"]) != 1 or (kind == "skill" and not s.get("texts")):
+            raise StatsError(f"{where}: cannot read the skill bonus {s['line']!r}")
+        what = tab_keys[s["key"]] if kind == "tab" else (
+            _norm(" ".join(s["texts"])) if kind == "skill" else "")
+        out.append((kind, what, s["value"][0]))
+    return out
+
+
+def item_skills(tabs: dict, account: str, realm: str, character: str, cls: str,
+                weapon_set: str) -> dict[str, int]:
+    """Each of the class's tree skills' levels from the counted items' +skills lines; raises
+    StatsError naming every item it cannot count."""
+    bonus = {s.name: 0 for s in skills.tree(cls)}
+    tab_of = {s.name: s.tab for s in skills.tree(cls)}
+    by_norm = {_norm(n): n for n in bonus}
+    problems = []
+    for where, rec in counted(tabs, account, realm, character, weapon_set):
+        label = f"{rec['name'] or rec['base']} ({where})"
+        if rec.get("unidentified") or "stats" not in rec:
+            problems.append(f"{label}: " + ("unidentified" if rec.get("unidentified") else
+                                            "read before stat lines were kept; hover it again"))
+            continue
+        try:
+            for kind, what, n in _line_skills(rec, label, cls):
+                for name in bonus:
+                    if (kind == "all" or (kind == "tab" and tab_of[name] == what)
+                            or (kind == "skill" and by_norm.get(what) == name)):
+                        bonus[name] += n
+        except StatsError as e:
+            problems.append(str(e))
+    if problems:
+        raise StatsError(f"{character}'s +skills cannot be totalled:\n" + "\n".join(problems))
+    return bonus
+
+
+def hard_skills(tabs: dict, levels: dict[str, tuple[str, int]], account: str, realm: str,
+                character: str, cls: str) -> tuple[str, dict[str, int]]:
+    """(weapon set, hard points by skill): each stored tree level less the +skills of the
+    weapon set that leaves every stored skill at least one hard point (records/decisions.md,
+    "Hard skill points are deduced against the weapon set that fits the tree"). `levels` is
+    the character's entry in `Store.skills()`."""
+    fits = {}
+    for ws in WEAPON_SETS:
+        bonus = item_skills(tabs, account, realm, character, cls, ws)
+        hard = {name: level - bonus[name] for name, (_, level) in levels.items()}
+        if all(h >= 1 for h in hard.values()):
+            fits[ws] = hard
+    if len(fits) == 2 and fits["I"] == fits["II"]:
+        return "I and II", fits["I"]
+    if len(fits) != 1:
+        raise StatsError(f"{character}'s hard skill points: "
+                         + ("both weapon sets fit the tree" if fits else
+                            "neither weapon set leaves every skill on the tree a hard point"))
+    return next(iter(fits.items()))
 
 
 def main(argv=None) -> int:

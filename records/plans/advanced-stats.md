@@ -114,8 +114,7 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 7. Hard skill points
 
-- **Status:** blocked by the user's ruling on which stored items' `+skills` count: the tree's
-  level includes the weapon set lit when it was read, which the store does not record
+- **Status:** done
 - **Intent:** `deckard.stats.hard_skills` is each stored skill level less the items' `+skills`
   (all skills, class, tab and single skill), failing as phase 3 does on an unread item.
 - **Files:** src/deckard/stats.py, tests/test_stats.py.
