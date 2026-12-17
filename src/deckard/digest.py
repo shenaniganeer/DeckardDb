@@ -95,7 +95,7 @@ def _group(container: str, tab: str, cells: dict[str, tuple[dict, int]],
         code = w["containers"][container]
     else:
         raise ValueError(f"no digest code for container {container!r} in {WORDING.name}")
-    if container == "equipped":
+    if container in ("equipped", "mercenary"):
         slots = list(w["slots"])
         missing = set(cells) - set(slots)
         if missing:
@@ -118,9 +118,12 @@ def characters(tabs: dict, account: str, realm: str) -> list[str]:
 
 
 def digest(tabs: dict, account: str, realm: str, chosen: list[str] | None = None,
-           shared: bool = True) -> Digest:
+           shared: bool = True, sheets: dict | None = None, skills: dict | None = None,
+           mercs: dict | None = None) -> Digest:
     """The digest of `chosen` characters (all when None) and, with `shared`, the account's
-    shared tabs. `tabs` is Store.tabs()."""
+    shared tabs. `tabs`, `sheets`, `skills` and `mercs` are Store.tabs(), .sheets(), .skills()
+    and .mercenaries()."""
+    sheets, skills, mercs = sheets or {}, skills or {}, mercs or {}
     w = wording()
     plain: list[str] = []
     out = [f"D2R account {account} | {realm}", *w["legend"].strip().splitlines()]
@@ -129,16 +132,29 @@ def digest(tabs: dict, account: str, realm: str, chosen: list[str] | None = None
     for k in tabs:
         if k[:2] == (account, realm):
             by_name.setdefault(k[2], []).append(k)
-    names = characters(tabs, account, realm) if chosen is None else chosen
+    read = {k[2] for k in (*sheets, *skills, *mercs) if k[:2] == (account, realm)}
+    names = sorted(set(characters(tabs, account, realm)) | read) if chosen is None else chosen
     for name in names + ([""] if shared else []):
         keys = by_name.get(name, [])
-        if not keys:
+        who = (account, realm, name)
+        if not keys and who not in sheets and who not in skills and who not in mercs:
             continue
         keys.sort(key=lambda k: (_ORDER.index(k[3]) if k[3] in _ORDER else len(_ORDER),
                                  tab_order.index(k[4]) if k[4] in tab_order else len(tab_order),
                                  k[4]))
-        out.append(f"@{name or SHARED}")
-        out += [_group(k[3], k[4], tabs[k], plain) for k in keys]
+        out.append(" ".join([f"@{name or SHARED}", *map(str, sheets.get(who, ()))]))
+        if who in skills:
+            out.append(f"{w['lines']['skills']} " + ", ".join(
+                f"{skill} {hard}" for skill, (_, hard) in skills[who].items()))
+        merc = " ".join(map(str, mercs.get(who, ())))
+        for k in keys:
+            line = _group(k[3], k[4], tabs[k], plain)
+            if k[3] == "mercenary" and merc:
+                code = w["containers"]["mercenary"]
+                line, merc = f"{code} {merc}:" + line.removeprefix(code), ""
+            out.append(line)
+        if merc:
+            out.append(f"{w['containers']['mercenary']} {merc}")
     return Digest("\n".join(out) + "\n", plain)
 
 
@@ -161,7 +177,8 @@ def main(argv=None) -> int:
     account, realm = _read(ACCOUNT), _read(REALM)
     s = store.Store()
     try:
-        d = digest(s.tabs(), account, realm, chosen, not args.no_shared)
+        d = digest(s.tabs(), account, realm, chosen, not args.no_shared, s.sheets(), s.skills(),
+                   s.mercenaries())
     finally:
         s.close()
     sys.stdout.reconfigure(encoding="utf-8")

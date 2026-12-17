@@ -72,7 +72,8 @@ def test_digest_groups_by_character_and_container_and_merges_like_items():
         (A, "Offline", "OTHER", "inventory", ""): {"0,0": (CHARM, 1)},
     }
     d = digest.digest(tabs, A, R)
-    body = d.text.splitlines()[4:]
+    lines = d.text.splitlines()
+    body = lines[lines.index("@KEL"):]
     assert body == ["@KEL",
                     "E belt:Verdungo's Hearty Cord edef132/140 vit31/40",
                     "I m Grand Charm life17 cr19 x2 | Verdungo's Hearty Cord edef132/140 vit31/40",
@@ -81,6 +82,21 @@ def test_digest_groups_by_character_and_container_and_merges_like_items():
     assert d.plain == []
     assert digest.characters(tabs, A, R) == ["KEL"]
     assert "@SHARED" not in digest.digest(tabs, A, R, ["KEL"], shared=False).text
+
+
+def test_digest_writes_class_level_hard_points_and_mercenary():
+    tabs = {(A, R, "KEL", "mercenary", ""): {"helm": (VERDUNGO, 1)}}
+    who = (A, R, "KEL")
+    d = digest.digest(tabs, A, R, shared=False, sheets={who: ("Sorceress", 92)},
+                      skills={who: {"Frozen Orb": ("Cold Spells", 20), "Ice Bolt": ("Cold Spells", 1)}},
+                      mercs={who: ("Aiden", "Desert Mercenary", 88), (A, R, "ZED"): ("Bo", "Rogue Scout", 9)})
+    lines = d.text.splitlines()
+    assert lines[lines.index("@KEL Sorceress 92"):] == [
+        "@KEL Sorceress 92",
+        "Sk Frozen Orb 20, Ice Bolt 1",
+        "Merc Aiden Desert Mercenary 88: helm:Verdungo's Hearty Cord edef132/140 vit31/40",
+        "@ZED",
+        "Merc Bo Rogue Scout 9"]
 
 
 def test_an_unknown_tab_fails_loudly():

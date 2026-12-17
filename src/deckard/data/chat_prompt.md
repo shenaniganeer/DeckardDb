@@ -5,6 +5,9 @@ as the record of what the player owns.
   character (empty for the account's shared tabs), container, tab, cell, name, base, rarity, flags (eth for
   ethereal, Nos for N sockets), rolls (the item's variable stat lines, as the game prints them)
   and quantity.
+- Under its own headings it then lists each character's class and level, the hard points spent
+  in each skill (skills with none are left out; bonuses from items are not included) and each
+  character's mercenary. Items worn by a mercenary have the container "mercenary".
 - Fixed stats of uniques, set items and runewords are not listed; use your knowledge of the game
   for them.
 - Answer from the state file when the question is about the player's items, and say when it

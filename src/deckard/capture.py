@@ -355,8 +355,9 @@ class Loop:
             self.enter()
         if p.left == "stash":
             self.shown = {"tab": p.tab, "page": p.page}
-        if p.left == "character":
-            self.character = sheet.read(rgb).name
+        read = sheet.read(rgb) if p.left == "character" else None
+        if read:
+            self.character = read.name
         if p.left != "stash" or p.tab != "shared":
             self.page = None
         elif p.page is not None:
@@ -365,6 +366,8 @@ class Loop:
         if account is None or realm is None:
             return "Set the account and realm on the Capture page."
         where = (account, realm)
+        if read:
+            self.store.put_sheet(*where, read.name, read.cls, read.level)
         tips = None                                 # from the whole frame, when searched there
         views = []                                  # (tab key, grid) shown in this frame
         if p.left == "stash" and p.tab in self.slots:

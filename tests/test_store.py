@@ -48,6 +48,27 @@ def test_flags_show_ethereal_and_sockets(tmp_path):
     s.close()
 
 
+def test_characters_skills_and_mercenaries_are_kept_and_written(tmp_path):
+    state = tmp_path / "deckard_state.md"
+    s = Store(tmp_path / "deckard.db", state)
+    s.put_sheet("Acct", "Online SC", "KEL", "Sorceress", 91)
+    s.put_sheet("Acct", "Online SC", "KEL", "Sorceress", 92)
+    s.replace_skill_tab("Acct", "Online SC", "KEL", "Cold Spells",
+                        {"Frozen Orb": 20, "Ice Bolt": 1, "Frost Nova": 0})
+    s.replace_skill_tab("Acct", "Online SC", "KEL", "Cold Spells", {"Frozen Orb": 20, "Ice Bolt": 0})
+    s.put_mercenary("Acct", "Online SC", "KEL", "Aiden", "Desert Mercenary", 88)
+    s.put(Place("Acct", "Online SC", "KEL", "mercenary", "", "helm"), _rec("Andariel's Visage"))
+    assert s.sheets() == {("Acct", "Online SC", "KEL"): ("Sorceress", 92)}
+    assert s.skills() == {("Acct", "Online SC", "KEL"): {"Frozen Orb": ("Cold Spells", 20)}}
+    assert s.mercenaries() == {("Acct", "Online SC", "KEL"): ("Aiden", "Desert Mercenary", 88)}
+    text = state.read_text(encoding="utf-8")
+    assert "Acct|Online SC|KEL|Sorceress|92" in text
+    assert "Acct|Online SC|KEL|Cold Spells|Frozen Orb|20" in text and "Ice Bolt" not in text
+    assert "Acct|Online SC|KEL|Aiden|Desert Mercenary|88" in text
+    assert "Acct|Online SC|KEL|mercenary||helm|Andariel's Visage" in text
+    s.close()
+
+
 def test_a_store_without_accounts_is_refused(tmp_path):
     con = sqlite3.connect(tmp_path / "deckard.db")
     con.execute("CREATE TABLE item (realm TEXT, character TEXT)")

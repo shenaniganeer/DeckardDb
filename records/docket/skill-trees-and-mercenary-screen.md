@@ -1,13 +1,14 @@
-# skill-trees-and-mercenary-screen — feature: read the skill trees (hard points per tab, then +skills from tooltips) and the mercenary screen
+# skill-trees-and-mercenary-screen — feature: read the skill trees (hard points per tab, levels with the items' +skills) and the mercenary screen
 
-- **Status:** open
+- **Status:** planned
+- **Plan:** records/plans/skill-trees-and-mercenary-screen.md
 - **Kind:** feature
 - **Tags:** design
 - **Impact:** development
 - **Reach:** objective
 - **Anchor:** fbcbe08 2026-12-16
-- **Paths:** 
-- **Verify:** python -c "import pathlib,sys; sys.exit(pathlib.Path('src/deckard/skills.py').exists())"
+- **Paths:** src/deckard/skills.py, src/deckard/capture.py, src/deckard/panels.py
+- **Verify:** python -c "import pathlib,sys; sys.exit(not pathlib.Path('records/plans/skill-trees-and-mercenary-screen.md').exists())"
 - **Expect:** zero
 
 ## Observation

@@ -30,6 +30,7 @@ deckard-counts = "deckard.counts:main"
 deckard-capture = "deckard.capture:main"
 deckard-digest = "deckard.digest:main"
 deckard-grail = "deckard.grail:main"
+deckard-skills = "deckard.skills:main"
 
 [dependency-groups]
 dev = [
