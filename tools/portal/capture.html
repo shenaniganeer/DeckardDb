@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <title>Capture</title>
 <style>
-  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 980px;
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; max-width: 1400px;
          color: #1d1d1f; background: #fafafa; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .layout > main { flex: 0 1 980px; min-width: 0; }
+  .layout > aside { flex: 1 1 320px; min-width: 280px; position: sticky; top: 24px; }
   @media (prefers-color-scheme: dark) { body { color: #e8e8ea; background: #18181a; }
     input, select, .tab { background: #232326; color: inherit; border-color: #3a3a3e; } }
   h1 { font-size: 20px; margin: 0 0 16px; }
@@ -47,6 +50,8 @@
 </style>
 </head>
 <body>
+<div class="layout">
+<main>
 <h1>Capture</h1>
 <dl class="facts">
   <dt>Capture</dt><dd><span id="armed">…</span>
@@ -66,6 +71,9 @@
   <span><i class="cell e"></i>Empty</span>
 </div>
 <div id="tabs"></div>
+</main>
+<aside>@@DIGEST@@</aside>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 let typing = false;
