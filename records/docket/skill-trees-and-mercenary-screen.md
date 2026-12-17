@@ -1,4 +1,4 @@
-# skill-trees-and-mercenary-screen — feature: read the skill trees (hard points per tab, levels with the items' +skills) and the mercenary screen
+# skill-trees-and-mercenary-screen — feature: read the skill trees (levels per tab, hard points less the items' +skills) and the mercenary screen
 
 - **Status:** planned
 - **Plan:** records/plans/skill-trees-and-mercenary-screen.md

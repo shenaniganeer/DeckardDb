@@ -84,7 +84,7 @@ def test_digest_groups_by_character_and_container_and_merges_like_items():
     assert "@SHARED" not in digest.digest(tabs, A, R, ["KEL"], shared=False).text
 
 
-def test_digest_writes_class_level_hard_points_and_mercenary():
+def test_digest_writes_class_level_skill_levels_and_mercenary():
     tabs = {(A, R, "KEL", "mercenary", ""): {"helm": (VERDUNGO, 1)}}
     who = (A, R, "KEL")
     d = digest.digest(tabs, A, R, shared=False, sheets={who: ("Sorceress", 92)},

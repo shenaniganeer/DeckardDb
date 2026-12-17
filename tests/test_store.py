@@ -69,6 +69,16 @@ def test_characters_skills_and_mercenaries_are_kept_and_written(tmp_path):
     s.close()
 
 
+def test_the_first_skill_table_of_hard_points_is_replaced(tmp_path):
+    con = sqlite3.connect(tmp_path / "deckard.db")
+    con.execute("CREATE TABLE skill (account, realm, character, tab, skill, hard)")
+    con.close()
+    s = Store(tmp_path / "deckard.db", tmp_path / "deckard_state.md")
+    s.replace_skill_tab("Acct", "Online SC", "KEL", "Curses", {"Amplify Damage": 14})
+    assert s.skills() == {("Acct", "Online SC", "KEL"): {"Amplify Damage": ("Curses", 14)}}
+    s.close()
+
+
 def test_a_store_without_accounts_is_refused(tmp_path):
     con = sqlite3.connect(tmp_path / "deckard.db")
     con.execute("CREATE TABLE item (realm TEXT, character TEXT)")

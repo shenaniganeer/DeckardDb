@@ -1,5 +1,5 @@
 """Names the panels open in a D2R frame: the stash and its tab and page, the character sheet, the
-inventory.
+cube, the mercenary screen, the inventory, the skill tree and its tab.
 
 D2R draws its panels pixel for pixel the same each time, so a panel is known by small patches of
 it that match exactly. Its anchors are the 16 px patches inside the panel's area that are the same
@@ -30,27 +30,39 @@ MENU = (96, 528, 440, 912)   # the character selection screen's Options .. Exit 
 GOLD = [(420, 1020, 670, 1090), (1890, 1010, 2145, 1085)]
 PAGE_LABEL = (488, 964, 600, 990)
 STASH_TABS = ("personal", "shared", "gems", "materials", "runes")
-# Reference screenshot names (samples/references/<name>.png) per panel variant, and its area.
+# The skill tree's three tab buttons, left to right, inside their frames. The lit one's mean
+# measures about 80 against about 45 for the others; it counts when at least LIT_TAB times the
+# next brightest.
+SKILL_TABS = [(1730, 248, 1905, 300), (1930, 248, 2105, 300), (2130, 248, 2305, 300)]
+LIT_TAB = 1.4
+SKILL_REFS = ["skills-summoning", "skills-poison-and-bone", "skills-curses"]
+# Reference screenshot names (samples/references/<name>.png, or a --ref) per panel variant, and
+# its area. "mercenary" shows the skill tree on the right, "mercenary-empty" the inventory.
 VARIANTS = {
     **{f"stash-{t}": ([f"stash-{t}"], LEFT) for t in STASH_TABS},
     "character": (["character", "character-advanced"], LEFT),
     "cube": (["cube"], LEFT),
-    "inventory": ([f"stash-{t}" for t in STASH_TABS] + ["inventory", "cube"], RIGHT),
+    "mercenary": (["mercenary", "mercenary-empty"], LEFT),
+    "inventory": ([f"stash-{t}" for t in STASH_TABS] + ["inventory", "cube", "mercenary-empty"],
+                  RIGHT),
+    "skills": (SKILL_REFS + ["mercenary"], RIGHT),
     "menu": (["menu"], MENU),
 }
 
 
 @dataclass(frozen=True)
 class Panels:
-    """What is open: `left` is "stash", "character" or "cube", `right` is "inventory"; `tab` names the
-    stash tab; `page` is the shared stash's page, None where its label is covered or unknown;
-    `menu` is the character selection screen, out of the game."""
+    """What is open: `left` is "stash", "character", "cube" or "mercenary", `right` is "inventory"
+    or "skills"; `tab` names the stash tab; `page` is the shared stash's page, None where its label
+    is covered or unknown; `skill_tab` is the skill tree's lit tab, 0 to 2 from the left, None
+    where none stands out; `menu` is the character selection screen, out of the game."""
 
     left: str | None = None
     right: str | None = None
     tab: str | None = None
     page: int | None = None
     menu: bool = False
+    skill_tab: int | None = None
 
 
 @dataclass(frozen=True)
@@ -140,9 +152,20 @@ def detect(rgb: np.ndarray, anchors: Anchors) -> Panels:
             # DXGI capture rounds some pixels one level off a GDI grab of the same picture.
             page = next((n for n, c in anchors.pages.items()
                          if np.abs(label.astype(np.int16) - c).mean() < MATCH), None)
+    right = [v for v in seen if VARIANTS[v][1] == RIGHT]
+    if len(right) > 1:
+        raise ValueError(f"right panel matches more than one look: {right}")
     return Panels(left="stash" if tab else (left[0] if left else None),
-                  right="inventory" if "inventory" in seen else None, tab=tab, page=page,
-                  menu="menu" in seen)
+                  right=right[0] if right else None, tab=tab, page=page, menu="menu" in seen,
+                  skill_tab=lit_tab(rgb) if right == ["skills"] else None)
+
+
+def lit_tab(rgb: np.ndarray) -> int | None:
+    """The skill tree's lit tab, 0 to 2 from the left, or None when none is LIT_TAB times as
+    bright as the next (a tooltip over the tabs)."""
+    means = [float(_crop(rgb, box).mean()) for box in SKILL_TABS]
+    order = sorted(range(len(means)), key=means.__getitem__, reverse=True)
+    return order[0] if means[order[0]] >= LIT_TAB * means[order[1]] else None
 
 
 def _rgb(path: Path) -> np.ndarray:

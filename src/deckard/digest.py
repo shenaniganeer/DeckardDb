@@ -145,7 +145,7 @@ def digest(tabs: dict, account: str, realm: str, chosen: list[str] | None = None
         out.append(" ".join([f"@{name or SHARED}", *map(str, sheets.get(who, ()))]))
         if who in skills:
             out.append(f"{w['lines']['skills']} " + ", ".join(
-                f"{skill} {hard}" for skill, (_, hard) in skills[who].items()))
+                f"{skill} {level}" for skill, (_, level) in skills[who].items()))
         merc = " ".join(map(str, mercs.get(who, ())))
         for k in keys:
             line = _group(k[3], k[4], tabs[k], plain)
