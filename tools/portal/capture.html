@@ -178,6 +178,7 @@ function show(s) {
     h.textContent = title(t);
     box.appendChild(h);
     if (t.container === "inventory" && worn.has(who(t))) box.appendChild(doll(worn.get(who(t)).slots));
+    if (t.container === "mercenary") box.appendChild(doll(t.slots));
     contents(t, box);
     tabs.appendChild(box);
   }

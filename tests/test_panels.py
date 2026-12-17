@@ -51,6 +51,8 @@ def test_names_every_reference(samples):
             assert got == panels.Panels(**{"character": {"left": "character"},
                                            "character-advanced": {"left": "character"},
                                            "inventory": {"right": "inventory"},
+                                           "mercenary-empty": {"left": "mercenary",
+                                                               "right": "inventory"},
                                            "cube": {"left": "cube", "right": "inventory"}}[name]), name
 
 

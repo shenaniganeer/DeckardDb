@@ -77,6 +77,11 @@ def load_layout(path: Path = GRIDS) -> tuple[dict[str, Grid], dict[str, tuple], 
     return grids, {k: tuple(v) for k, v in data["equipped"].items()}, sets
 
 
+def load_mercenary(path: Path = GRIDS) -> dict[str, tuple]:
+    """The mercenary screen's equipment slots by name."""
+    return {k: tuple(v) for k, v in tomllib.loads(path.read_text(encoding="utf-8"))["mercenary"].items()}
+
+
 def weapon_set(rgb: np.ndarray, sets: dict[str, dict], touched) -> str | None:
     """"I" or "II", whichever set's tab is drawn lit; a hand whose tabs a tooltip touches counts
     only when its lit tab is at least LIT_RATIO times the other's brightness (records/decisions.md,
@@ -260,6 +265,7 @@ class Loop:
         self.slots = counts.slots()
         self.unnamed = counts.unnamed()
         self.grids, self.equipped, self.sets = load_layout()
+        self.merc = load_mercenary()
         self.character: str | None = None
         self.page: int | None = None
         self.shown: dict | None = None          # the stash tab and page last seen on screen
@@ -282,7 +288,7 @@ class Loop:
         for key in tabs.keys() | progress.keys():
             stored = tabs.get(key, {})
             container, name = key[3], key[4]
-            if container == "equipped":
+            if container in ("equipped", "mercenary"):
                 self.tabs[key] = Worn({k: v[0] for k, v in stored.items()})
             elif container == "stash" and name in self.slots:
                 self.tabs[key] = Fixed({n: stored[n][1] if n in stored else 0
@@ -387,8 +393,9 @@ class Loop:
             views.append(((*where, self.character, "cube", ""), self.grids["cube"]))
         if p.right == "inventory":
             views.append(((*where, self.character, "inventory", ""), self.grids["inventory"]))
-        if any(k[2] is None for k, _ in views):
+        if any(k[2] is None for k, _ in views) or (p.left == "mercenary" and self.character is None):
             return "Open the character sheet so capture knows the character."
+        merc_key = (*where, self.character, "mercenary", "")
         seen = {key: cells(rgb, grid) for key, grid in views}
         # The tooltip is looked for only around the hovered grid items and equipment slots
         # (records/decisions.md, "The tooltip is looked for only around the hovered item"); a
@@ -400,6 +407,8 @@ class Loop:
             items = [box for key, grid in views for box in _groups(grid, hovered(seen[key]))]
             if p.right == "inventory":
                 items += [box for box in self.equipped.values() if _tint(rgb, box) == "h"]
+            if p.left == "mercenary":
+                items += [box for box in self.merc.values() if _tint(rgb, box) == "h"]
             tips = tooltip.near(rgb, self.references, items) if items else []
             # With nothing hovered, while a shown tab has cells never seen, the whole frame is
             # searched, and a frame with no tooltip there observes its cells (records/decisions.md,
@@ -415,6 +424,11 @@ class Loop:
             # weapon swap shows the other set's hands.
             if not items and not search and p.right == "inventory":
                 search = self._unseen_bare(rgb, (*where, self.character, "equipped", ""))
+            if not items and not search and p.left == "mercenary":
+                worn = self.tabs.get(merc_key)
+                search = any(self._bare(rgb, box, "mercenary-empty")
+                             and (worn is None or name not in worn.empty)
+                             for name, box in self.merc.items())
             if not items and search:
                 tips = tooltip.find(rgb, self.references)
                 observe = not tips
@@ -459,6 +473,20 @@ class Loop:
                         continue
                     name = f"{name} {active}"
                 found.append((under(box), key, worn, name))
+        if p.left == "mercenary":
+            worn = self.tabs.setdefault(merc_key, Worn())
+            hover = False
+            for name, box in self.merc.items():
+                if _tint(rgb, box) == "h":
+                    hover = True
+                    found.append((under(box), merc_key, worn, name))
+                elif observe and not touched(box) and self._bare(rgb, box, "mercenary-empty"):
+                    self._unequip(merc_key, worn, name)
+            # A tooltip over the name or level line, or one not found for a hovered slot, would
+            # be read as the mercenary's text.
+            if not hover and not any(touched(b) for b in (sheet.MERC_NAME, sheet.MERC_LEVEL)):
+                m = sheet.mercenary(rgb)
+                self.store.put_mercenary(*where, self.character, m.name, m.kind, m.level)
         if any(not f[0] for f in found):
             found = [f for f in found if not f[0]]
         if len(found) > 1:
@@ -475,7 +503,7 @@ class Loop:
                 self.store.put(Place(*key, at), record)
                 tab.items[at] = record
                 tab.empty.discard(at)
-                self.last = f"{label(record)}, {at}"
+                self.last = f"{label(record)}, {'mercenary ' if key[3] == 'mercenary' else ''}{at}"
             else:
                 green = np.array([[_green(_ring(rgb, at.box(c, r))) for r in range(at.rows)]
                                   for c in range(at.columns)])
@@ -493,10 +521,10 @@ class Loop:
             self._flush(key, grid)
         return None
 
-    def _bare(self, rgb, box) -> bool:
-        """Whether the equipment slot shows the empty inventory reference's picture of it."""
+    def _bare(self, rgb, box, reference: str = "inventory") -> bool:
+        """Whether the equipment slot shows the empty `reference` screenshot's picture of it."""
         x0, y0, x1, y1 = box
-        empty = self.references["inventory"][y0:y1, x0:x1]
+        empty = self.references[reference][y0:y1, x0:x1]
         return float(np.abs(rgb[y0:y1, x0:x1].astype(np.float32).mean(2) - empty).mean()) < BARE
 
     def _unseen_bare(self, rgb, key) -> bool:
@@ -559,8 +587,11 @@ class Loop:
             if isinstance(tab, Worn):
                 # Each slot's box on the game screen, and each weapon set's state and item there.
                 row["slots"] = {}
-                for base, box in self.equipped.items():
-                    names = [f"{base} {s}" for s in self.sets[base]] if base in self.sets else [base]
+                # The mercenary has no weapon sets.
+                merc = container == "mercenary"
+                for base, box in (self.merc if merc else self.equipped).items():
+                    names = ([f"{base} {s}" for s in self.sets[base]]
+                             if base in self.sets and not merc else [base])
                     row["slots"][base] = {"box": box, "sets": [
                         {"set": n[len(base) + 1:], "item": self._held(tab, base, n)}
                         for n in names]}

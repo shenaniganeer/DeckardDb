@@ -38,6 +38,14 @@ belt = [1950, 644, 2086, 716]
 "left ring" = [2110, 644, 2180, 716]
 boots = [2200, 584, 2336, 716]
 
+# The mercenary screen's equipment slots. Its weapon slot is the right hand, as on the
+# character's inventory; a two-handed weapon's red copy fills the left hand.
+[mercenary]
+"right hand" = [224, 358, 360, 624]
+helm = [474, 256, 610, 392]
+"body armor" = [474, 416, 610, 624]
+"left hand" = [726, 358, 862, 624]
+
 # The weapon set tabs above each hand slot; the active set's tab is drawn lit.
 [weapon_set."right hand"]
 I = [1702, 262, 1762, 284]

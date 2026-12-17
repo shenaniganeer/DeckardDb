@@ -23,6 +23,11 @@ from deckard.tables import DATA
 # Boxes in a 2560x1440 frame with the character sheet open.
 NAME = (220, 240, 880, 290)
 LEVEL = (220, 300, 500, 340)     # the experience figures to its right reach x 525 at level 91
+# Boxes in a 2560x1440 frame with the mercenary screen open.
+MERC_NAME = (236, 656, 860, 700)
+MERC_LEVEL = (236, 718, 860, 752)
+# The mercenary kinds' keys in the game's string table.
+MERC_KINDS = ("RogueScout", "DesertMerc", "Iron Wolf", "Barbarian")
 # The character selection screen's list: the strip down its entries' left edges, where the
 # highlighted entry's frame is gold, and the span of its text.
 LIST_EDGE = (2077, 80, 2082, 1260)
@@ -55,11 +60,27 @@ class Character:
     cls: str       # the game's class name, e.g. "Barbarian"
 
 
+@dataclass(frozen=True)
+class Mercenary:
+    name: str      # as the screen prints it, in capitals
+    level: int
+    kind: str      # the game's kind name, e.g. "Desert Mercenary"
+
+
+@cache
+def _strings() -> dict[str, str]:
+    return json.loads((DATA / "allstrings-eng.json").read_text(encoding="utf-8"))
+
+
+def kinds() -> list[str]:
+    """The mercenary kinds as the game names them."""
+    return [_strings()[k] for k in MERC_KINDS]
+
+
 @cache
 def classes() -> dict[str, str]:
     """Class name in capitals, spaces removed, to the game's spelling: the party screen strings."""
-    strings = json.loads((DATA / "allstrings-eng.json").read_text(encoding="utf-8"))
-    return {v.upper().replace(" ", ""): v for k, v in strings.items() if k.startswith("partychar")}
+    return {v.upper().replace(" ", ""): v for k, v in _strings().items() if k.startswith("partychar")}
 
 
 async def _ocr(img: Image.Image) -> str:
@@ -106,6 +127,35 @@ def _text(rgb: np.ndarray, box) -> str:
 def read(rgb: np.ndarray) -> Character:
     """The character on an open character sheet; raises SheetError on any text it cannot place."""
     return _character(_text(rgb, NAME), _text(rgb, LEVEL))
+
+
+def mercenary(rgb: np.ndarray) -> Mercenary:
+    """The mercenary on an open mercenary screen; raises SheetError on any text it cannot place."""
+    return _mercenary(_text(rgb, MERC_NAME), _text(rgb, MERC_LEVEL))
+
+
+def _mercenary(name: str, line: str) -> Mercenary:
+    # A name holds no digits, and OCR reads this font's I as 1 ("KAS1M").
+    name = name.replace(" ", "").upper().replace("1", "I")
+    if not NAME_FORM.fullmatch(name):
+        raise SheetError(f"mercenary name read as {name!r}")
+    m = re.fullmatch(r"LEVEL\s+(\S+)\s+(.+)", line)
+    if not m:
+        raise SheetError(f"mercenary level line read as {line!r}")
+    digits = m[1].translate(DIGITS)
+    if not digits.isdigit():
+        raise SheetError(f"mercenary level read as {m[1]!r}")
+    return Mercenary(name, int(digits), _kind(m[2]))
+
+
+def _kind(read: str) -> str:
+    """The kind whose first word the reading holds (records/decisions.md, "A mercenary's kind is
+    the one whose first word the level line holds")."""
+    words = set(read.upper().split())
+    hits = [k for k in kinds() if k.split()[0].upper() in words]
+    if len(hits) != 1:
+        raise SheetError(f"mercenary kind read as {read!r}, not one of {kinds()}")
+    return hits[0]
 
 
 def highlighted(rgb: np.ndarray) -> tuple[int, int] | None:

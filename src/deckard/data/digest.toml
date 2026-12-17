@@ -49,6 +49,8 @@ boots = "boots"
 "left hand I" = "lh1"
 "right hand II" = "rh2"
 "left hand II" = "lh2"
+"right hand" = "rh"
+"left hand" = "lh"
 
 # The prefix before the base of an item whose own name says nothing the agent needs.
 [rarities]

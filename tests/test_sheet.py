@@ -48,6 +48,18 @@ def test_class_names_lie_further_apart_than_a_misreading():
     assert min(sheet._edits(a, b) for a in keys for b in keys if a != b) > sheet.CLASS_EDITS
 
 
+def test_a_mercenary_kind_is_the_kind_whose_first_word_is_read():
+    # OCR's reading of a Desert Mercenary's level line on every sample.
+    assert sheet._mercenary("FAZEL", 'LEVEL 88 DESERT ITIERCEN"ARY') == \
+        sheet.Mercenary("FAZEL", 88, "Desert Mercenary")
+    assert sheet._mercenary("KAS1M", "LEVEL 83 DESERT MERCENARY").name == "KASIM"
+    assert sheet._kind("IRON WOLF") == "Iron Wolf"
+    for read in ("ITIERCEN\"ARY", "ROGUE DESERT"):
+        with pytest.raises(sheet.SheetError):
+            sheet._kind(read)
+    assert sorted(sheet.kinds()) == ["Barbarian", "Desert Mercenary", "Iron Wolf", "Rogue Scout"]
+
+
 def test_classes_come_from_the_game_strings():
     assert sorted(sheet.classes().values()) == ["Amazon", "Assassin", "Barbarian", "Druid",
                                                 "Necromancer", "Paladin", "Sorceress", "Warlock"]
