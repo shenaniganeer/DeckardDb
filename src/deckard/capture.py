@@ -26,7 +26,7 @@ os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from deckard import counts, item, panels, parser, settings, sheet, tooltip, window
+from deckard import counts, item, panels, parser, settings, sheet, skills, tooltip, window
 from deckard.settings import ROOT
 from deckard.store import Place, Store
 
@@ -262,6 +262,11 @@ class Loop:
         self.anchors = panels.load()
         self.glyphs = parser.load_glyphs()
         self.digits = counts.load()
+        self.skill_digits = skills.load()
+        # Each skill tree tab's levels seen so far, and as last stored, by (account, realm,
+        # character, skilldesc page).
+        self.skill_seen: dict[tuple, dict] = {}
+        self.skill_stored: dict[tuple, dict] = {}
         self.slots = counts.slots()
         self.unnamed = counts.unnamed()
         self.grids, self.equipped, self.sets = load_layout()
@@ -519,6 +524,33 @@ class Loop:
                 self.last = f"{label(record)}, {' '.join(filter(None, key[3:]))} {cell}"
         for key, grid in views:
             self._flush(key, grid)
+        if p.right == "skills" and p.skill_tab is not None:
+            return self._skills(rgb, where, p.skill_tab, covered)
+        return None
+
+    def _skills(self, rgb, where, index: int, covered) -> str | None:
+        """Reads the shown skill tree tab's levels, and stores them once every box has been seen
+        clear of tooltips."""
+        if self.character is None:
+            return "Open the character sheet so capture knows the character."
+        sheet_read = self.store.sheets().get((*where, self.character))
+        if sheet_read is None:
+            return "Open the character sheet so capture knows the class."
+        cls = sheet_read[0]
+        at = skills.shown(cls, index)
+        key = (*where, self.character, skills.TABS - index)
+        seen = self.skill_seen.setdefault(key, {})
+        seen.update(skills.read(rgb, self.skill_digits, covered))
+        if len(seen) < len(skills.boxes()):
+            return None
+        stray = sorted(rc for rc, n in seen.items() if n and rc not in at)
+        if stray:
+            raise ValueError(f"skill tree boxes {stray} hold a level but no {cls} skill")
+        levels = {name: seen[rc] for rc, name in at.items()}
+        if self.skill_stored.get(key) != levels:
+            tab = skills.tab_name(skills.codes()[cls], skills.TABS - index)
+            self.store.replace_skill_tab(*where, self.character, tab, levels)
+            self.skill_stored[key] = levels
         return None
 
     def _bare(self, rgb, box, reference: str = "inventory") -> bool:

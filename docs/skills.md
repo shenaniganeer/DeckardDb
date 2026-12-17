@@ -12,10 +12,31 @@ items raise it; a skill with no hard points shows an empty box whatever the +ski
 stored as printed, and hard points are deduced from it (records/decisions.md, "The skill tree's
 number is the skill's level, and hard points are deduced from it").
 
-The numbers are blue, 14 px tall, with digit tops on rows 400, 521, 638, 758, 878 and 996 and
-digits starting near x 1904, 2079 and 2252 for the three columns. Windows' text recognition reads
-almost none of them, even scaled up. Their glyphs have the stash count digits' shapes but larger
-(those are 13 px), so they need digit templates of their own.
+### Reading the numbers
+
+Windows' text recognition reads almost none of the numbers, so `skills.read` matches them against
+digit templates (`data/skill_digits.npz`). Each number is centred in a box beside its icon, whose
+place by row and column is the `[skill_tree]` table of `data/grids.toml`. A digit is a run of
+blue pixels between blank columns; it matches the template it differs from least, within `MISS`.
+A box with no blue is level 0, and one with white ink instead raises: every sample number is
+blue, and no template exists for another colour.
+
+The templates are learnt from the samples whose levels were checked by eye,
+`samples/expected/skills.json` (`{sample: {"row,column": level}}`, empty boxes left out):
+
+    uv run deckard-skills --build samples/expected/skills.json samples/panels
+    uv run deckard-skills --show samples/panels/skills-cold-spells.png
+
+### Which tab is shown
+
+`deckard.panels` gives the lit tab's place on screen, 0 at the left. The leftmost tab holds
+`skilldesc` page 3 for every class sampled (Necromancer, Paladin, Sorceress, Warlock), so
+`skills.shown(cls, index)` takes page 3 less the index. The Warlock's tab labels run the other
+way: its leftmost tab reads Chaos on screen, while `tab_name` names page 3 Demon.
+
+The capture loop reads the shown tab while the character's class is stored from its sheet, keeps
+each box's level once seen clear of tooltips, and stores the tab once all 18 boxes are seen. A
+level in a box where the class has no skill raises: the tree shown is another character's.
 
 ## What the store keeps
 

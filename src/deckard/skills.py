@@ -1,17 +1,33 @@
 """Each class's skill tree, from the vendored skill tables: which skill sits on which tab, row and
 column (docs/skills.md).
 
-`uv run deckard-skills <class>` prints a class's tree.
+`uv run deckard-skills <class>` prints a class's tree; `--build` learns the tree's digits and
+`--show` prints the levels read from screenshots.
 """
 
 import argparse
+import json
 import sys
+import tomllib
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
 
 from deckard import tables
 
 ROWS, COLUMNS, TABS = 6, 3, 3
+DATA = Path(__file__).parent / "data"
+GRIDS = DATA / "grids.toml"
+DIGITS = DATA / "skill_digits.npz"
+BLUE = 40          # a digit pixel's blue exceeds its red by more than this
+BLUE_MIN = 100     # and is at least this
+WHITE = 150        # every channel at least this: white ink
+WHITE_MAX = 15     # white pixels a box holds at most without a number: the frame's specks reach 9,
+                   # a digit has 50 or more
+MISS = 0.12        # a glyph matches a digit when at most this share of their boxes differs
 
 
 @dataclass(frozen=True)
@@ -66,13 +82,134 @@ def tabs(cls: str) -> tuple[str, ...]:
     return tuple(tab_name(code, TABS + 1 - n) for n in range(1, TABS + 1))
 
 
+def shown(cls: str, index: int) -> dict[tuple[int, int], str]:
+    """The skills of the tab at screen position `index` (0 at the left), by (row, column). The
+    leftmost tab is `skilldesc` page 3 for every class sampled; the Warlock's tabs, unlike the
+    others', are labelled in the other order (docs/skills.md)."""
+    code = codes()[cls]
+    page = TABS - index
+    desc = {d["skilldesc"]: d for d in tables.table("skilldesc").values() if "skilldesc" in d}
+    strings = tables.strings()
+    out = {}
+    for row in tables.table("skills").values():
+        d = desc.get(row.get("skilldesc"))
+        if row.get("charclass") == code and d and d.get("SkillPage") == page:
+            out[(d["SkillRow"], d["SkillColumn"])] = strings[d["str name"]]
+    return out
+
+
+def boxes(path: Path = GRIDS) -> dict[tuple[int, int], tuple[int, int, int, int]]:
+    """Each number box of the tree by (row, column), from 1: (x0, y0, x1, y1), ends exclusive."""
+    g = tomllib.loads(path.read_text(encoding="utf-8"))["skill_tree"]
+    w, h = g["size"]
+    return {(r, c): (x, y, x + w, y + h) for r, y in enumerate(g["rows"], 1)
+            for c, x in enumerate(g["columns"], 1)}
+
+
+def _glyphs(rgb: np.ndarray, box) -> list[np.ndarray]:
+    """The box's blue glyphs, left to right, each cut to its inked rows and columns. A box with
+    no blue but white ink raises: the tree prints a number in white that this reader has no
+    templates for."""
+    x0, y0, x1, y1 = box
+    w = rgb[y0:y1, x0:x1].astype(np.int16)
+    blue = (w[..., 2] - w[..., 0] > BLUE) & (w[..., 2] >= BLUE_MIN)
+    if not blue.any():
+        if np.count_nonzero(w.min(axis=2) >= WHITE) > WHITE_MAX:
+            raise ValueError(f"the skill box at {box} holds white ink, not a blue number")
+        return []
+    out, start = [], None
+    for i, v in enumerate(list(blue.any(axis=0)) + [False]):
+        if v and start is None:
+            start = i
+        if not v and start is not None:
+            g = blue[:, start:i]
+            rows = np.flatnonzero(g.any(axis=1))
+            out.append(g[rows[0]:rows[-1] + 1])
+            start = None
+    return out
+
+
+def _miss(a: np.ndarray, b: np.ndarray) -> float:
+    """The share of the two glyphs' common box, top-left aligned, where they differ."""
+    h, w = max(a.shape[0], b.shape[0]), max(a.shape[1], b.shape[1])
+    pa, pb = np.zeros((h, w), bool), np.zeros((h, w), bool)
+    pa[:a.shape[0], :a.shape[1]], pb[:b.shape[0], :b.shape[1]] = a, b
+    return np.count_nonzero(pa != pb) / (h * w)
+
+
+def level(rgb: np.ndarray, box, digits: dict[str, np.ndarray]) -> int:
+    """The level printed in one box; 0 for an empty box. A glyph no digit matches raises."""
+    text = ""
+    for g in _glyphs(rgb, box):
+        miss, d = min((_miss(g, t), d) for d, t in digits.items())
+        if miss > MISS:
+            raise ValueError(f"the skill box at {box} holds a glyph no digit matches")
+        text += d
+    return int(text) if text else 0
+
+
+def read(rgb: np.ndarray, digits, covered=()) -> dict[tuple[int, int], int]:
+    """The level in every box of the shown tab that no `covered` box (x0, y0, x1, y1) overlaps."""
+    over = lambda a, b: a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+    return {rc: level(rgb, box, digits) for rc, box in boxes().items()
+            if not any(over(box, c) for c in covered)}
+
+
+def learn(frames: dict[str, np.ndarray], expected: dict[str, dict[str, int]]) -> dict[str, np.ndarray]:
+    """One template per digit, the commonest cut of it in the boxes whose levels were checked;
+    every checked box must then read back."""
+    cuts: dict[str, dict[bytes, tuple[np.ndarray, int]]] = {}
+    at = boxes()
+    for name, levels in expected.items():
+        for rc, n in levels.items():
+            glyphs = _glyphs(frames[name], at[tuple(map(int, rc.split(",")))])
+            if len(glyphs) != len(str(n)):
+                raise ValueError(f"{name} {rc}: {len(glyphs)} glyphs for level {n}")
+            for d, g in zip(str(n), glyphs):
+                key = g.tobytes() + bytes(g.shape)
+                t, k = cuts.setdefault(d, {}).get(key, (g, 0))
+                cuts[d][key] = (t, k + 1)
+    out = {d: max(forms.values(), key=lambda f: f[1])[0] for d, forms in sorted(cuts.items())}
+    missing = set("0123456789") - set(out)
+    if missing:
+        raise ValueError(f"no sample of digit(s) {''.join(sorted(missing))}")
+    wrong = [f"{name} {rc}: read {got}, checked {levels.get(f'{rc[0]},{rc[1]}', 0)}"
+             for name, levels in expected.items()
+             for rc, got in read(frames[name], out).items()
+             if got != levels.get(f"{rc[0]},{rc[1]}", 0)]
+    if wrong:
+        raise ValueError("learned digits misread:\n  " + "\n  ".join(wrong))
+    return out
+
+
+def load(path: Path = DIGITS) -> dict[str, np.ndarray]:
+    with np.load(path) as z:
+        return {d: z[d] for d in z.files}
+
+
+def _rgb(path: Path) -> np.ndarray:
+    return np.asarray(Image.open(path).convert("RGB"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="deckard-skills", description=__doc__.splitlines()[0])
-    ap.add_argument("cls", help="the class name, as the game prints it")
+    ap.add_argument("cls", nargs="?", help="the class name, as the game prints it")
+    ap.add_argument("--build", nargs=2, type=Path, metavar=("EXPECTED", "FOLDER"),
+                    help="learn the digits from skills.json and its folder of <name>.png")
+    ap.add_argument("--show", nargs="+", type=Path, metavar="PNG",
+                    help="print the levels read from skill tree screenshots")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
-    for s in tree(args.cls):
-        print(f"{s.tab:<24} row {s.row} col {s.column}  {s.name}")
+    if args.build:
+        expected, folder = json.loads(args.build[0].read_text(encoding="utf-8")), args.build[1]
+        frames = {k: _rgb(folder / f"{k}.png") for k in expected}
+        np.savez_compressed(DIGITS, **learn(frames, expected))
+        print(f"wrote {DIGITS}")
+    for p in args.show or []:
+        print(p.name, {f"{r},{c}": n for (r, c), n in read(_rgb(p), load()).items() if n})
+    if args.cls:
+        for s in tree(args.cls):
+            print(f"{s.tab:<24} row {s.row} col {s.column}  {s.name}")
     return 0
 
 

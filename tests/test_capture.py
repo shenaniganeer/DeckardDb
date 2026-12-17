@@ -327,6 +327,32 @@ def test_the_status_write_waits_for_a_reader_to_close_the_file(tmp_path, monkeyp
         capture.replace(src, target)
 
 
+def test_the_skill_tree_is_read_by_tab(samples, tmp_path):
+    """CATHAN, a Paladin, with the character sheet open beside each of the three tabs; then the
+    Combat Skills tab after a weapon swap lowers its levels. A Sorceress's tab shown while CATHAN
+    is the character holds levels in boxes with no Paladin skill."""
+    (tmp_path / "realm.txt").write_text("Online SC", encoding="utf-8")
+    (tmp_path / "account.txt").write_text("Acct", encoding="utf-8")
+    store = Store(tmp_path / "deckard.db", tmp_path / "state.md")
+    loop = capture.Loop(store, tooltip.load_references(samples / "references"),
+                        tmp_path / "realm.txt", tmp_path / "status.json", tmp_path / "account.txt")
+    shot = lambda n: np.asarray(Image.open(samples / "panels" / f"{n}.png").convert("RGB"))
+    for name in ("skills-combat-skills", "skills-offensive-auras", "skills-defensive-auras"):
+        loop.frame(shot(name))
+        assert not loop.message, name
+    got = store.skills()[("Acct", "Online SC", "CATHAN")]
+    assert len(got) == 20
+    assert got["Fist of the Heavens"] == ("Combat Skills", 29)
+    assert got["Concentration"] == ("Offensive Auras", 13)
+    assert got["Vigor"] == ("Defensive Auras", 26)
+    loop.frame(shot("skills-combat-skills-swapped"))
+    assert store.skills()[("Acct", "Online SC", "CATHAN")]["Fist of the Heavens"] == \
+        ("Combat Skills", 35)
+    loop.frame(shot("skills-cold-spells"))
+    assert "hold a level but no Paladin skill" in loop.message
+    store.close()
+
+
 def test_the_mercenary_screen_is_read(samples, tmp_path):
     """FAZEL wears Andariel's Visage (hovered in mercenary-hover, its tooltip over the name);
     mercenary-empty shows every slot empty, and KASIM a bare helm and body armor."""
@@ -339,6 +365,7 @@ def test_the_mercenary_screen_is_read(samples, tmp_path):
     loop.frame(shot("mercenary"))
     assert loop.message == "Open the character sheet so capture knows the character."
     loop.character = "HROTHGAR"
+    store.put_sheet("Acct", "Online SC", "HROTHGAR", "Necromancer", 88)   # its Curses tab shows
     key = ("Acct", "Online SC", "HROTHGAR", "mercenary", "")
     loop.frame(shot("mercenary"))
     assert not loop.message

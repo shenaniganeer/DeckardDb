@@ -46,6 +46,13 @@ helm = [474, 256, 610, 392]
 "body armor" = [474, 416, 610, 624]
 "left hand" = [726, 358, 862, 624]
 
+# The skill tree's number boxes: the window a skill's level is printed in, by the tree's row
+# (top edge) and column (left edge), each `size` (width, height) px.
+[skill_tree]
+rows = [396, 517, 634, 754, 874, 992]
+columns = [1898, 2073, 2246]
+size = [33, 22]
+
 # The weapon set tabs above each hand slot; the active set's tab is drawn lit.
 [weapon_set."right hand"]
 I = [1702, 262, 1762, 284]
