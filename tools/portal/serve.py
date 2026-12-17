@@ -1,6 +1,6 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
-project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), the
-capture route, which starts and stops the capture loop, sets the account and realm and answers
+project's environment with the key from `.env` (records/decisions.md, "Parsing is local and only
+chat questions go to Gemini"), the capture route, which starts and stops the capture loop, sets the account and realm and answers
 the loop's status file, and the digest route, which writes the items as text to paste into an
 agent's prompt."""
 
