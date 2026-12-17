@@ -20,10 +20,26 @@
   button { font: inherit; padding: 0 18px; border-radius: 8px; border: 0; background: #3b5bdb;
            color: #fff; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
+  #digest { border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  #digest h2 { font-size: 15px; margin: 0 0 8px; }
+  #picks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; }
+  #digest .row { display: flex; gap: 12px; align-items: center; }
+  #digest button { padding: 6px 18px; }
+  #dtext { width: 100%; box-sizing: border-box; min-height: 120px; margin-top: 8px;
+           font: 12px/1.4 ui-monospace, monospace; }
 </style>
 </head>
 <body>
 <h1>Ask about your items</h1>
+<section id="digest">
+  <h2>Copy for an agent</h2>
+  <div id="picks"></div>
+  <div class="row">
+    <button id="copy" type="button" title="Copy the picked items as compact text for an agent's prompt">Copy</button>
+    <span id="dnote"></span>
+  </div>
+  <textarea id="dtext" readonly hidden></textarea>
+</section>
 <div id="log"></div>
 <form id="f">
   <textarea id="q" placeholder="Which of my rings has the most magic find?" required></textarea>
@@ -53,6 +69,43 @@ document.getElementById("f").addEventListener("submit", async e => {
     wait.textContent = "The portal did not answer: " + err; wait.classList.add("err");
   }
   send.disabled = false; q.focus();
+});
+const picks = document.getElementById("picks"), copy = document.getElementById("copy"),
+      dnote = document.getElementById("dnote"), dtext = document.getElementById("dtext");
+async function digest(body) {
+  const r = await fetch("/api/digest", {method: "POST",
+    headers: {"Content-Type": "application/json", "@@HEADER@@": "1"}, body: JSON.stringify(body)});
+  return r.json();
+}
+function pick(label, value, checked) {
+  const l = document.createElement("label"), c = document.createElement("input");
+  c.type = "checkbox"; c.value = value; c.checked = checked;
+  l.append(c, " " + label); picks.appendChild(l);
+}
+(async () => {
+  try {
+    const j = await digest({list: true});
+    if (j.error) { dnote.textContent = j.error; copy.disabled = true; return; }
+    j.characters.forEach(n => pick(n, n, false));
+    pick("Shared stash", "", true);
+  } catch (err) { dnote.textContent = "The portal did not answer: " + err; }
+})();
+copy.addEventListener("click", async () => {
+  const boxes = [...picks.querySelectorAll("input:checked")];
+  const body = {characters: boxes.filter(b => b.value).map(b => b.value),
+                shared: boxes.some(b => !b.value)};
+  copy.disabled = true; dnote.textContent = "Writing…";
+  try {
+    const j = await digest(body);
+    if (j.error) { dnote.textContent = j.error; return; }
+    dtext.value = j.text; dtext.hidden = false;
+    let note = `${j.text.length.toLocaleString()} characters`;
+    if (j.plain.length) note += `; ${j.plain.length} lines in the game's words (no shorthand yet)`;
+    try { await navigator.clipboard.writeText(j.text); dnote.textContent = "Copied. " + note + "."; }
+    catch { dtext.select(); dnote.textContent = "Select and copy the text below. " + note + "."; }
+  } catch (err) {
+    dnote.textContent = "The portal did not answer: " + err;
+  } finally { copy.disabled = false; }
 });
 q.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send.click(); }

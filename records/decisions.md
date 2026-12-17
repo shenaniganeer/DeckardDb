@@ -314,3 +314,28 @@ hand). Under the tooltip's darkening the lit tab still measured 78-83 against th
 therefore counts only when its lit tab is at least twice the other's brightness; otherwise the
 hovered weapon is not read. Shot 17's ring tooltip dims the lit tab to 47 against 36 and does not
 count.
+
+## The agent digest writes items in trade shorthand (2026-12-16, User)
+
+The Chat page's Copy for an agent button copies the picked characters' and the shared stash's
+items as compact text to paste into another agent's prompt (`deckard-digest`; wording in
+`src/deckard/data/digest.toml`). Uniques, set items and runewords are written by name, their fixed
+stats left to the agent's knowledge; magic, rare, crafted and superior items by a rarity letter
+and their base; rolls in trade shorthand; grid cells omitted and identical items merged. The whole
+account of 637 items is about 21,000 characters against 200,000 as stored JSON. The state file,
+which the Chat page's own questions send, keeps the game's wording.
+
+## A roll in the digest shows its value against the top of its range (2026-12-16, User)
+
+`edef132/140`, so the agent can judge a roll without recalling ranges, at about 15% more text.
+A damage pair (two rolls of one line) shows no range.
+
+## A digest line with no shorthand is written in the game's words and counted (2026-12-16, User)
+
+A roll whose key has no entry in the digest wording, or whose entry's pattern does not match the
+line, is written quoted as the game prints it, and the Chat page reports how many lines it wrote so.
+
+## The digest names items in full, not by nickname (2026-12-16, User)
+
+Harlequin Crest, never Shako: a full name cannot be misread, and nicknames would need a table the
+user keeps.

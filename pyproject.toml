@@ -28,6 +28,7 @@ deckard-panels = "deckard.panels:main"
 deckard-sheet = "deckard.sheet:main"
 deckard-counts = "deckard.counts:main"
 deckard-capture = "deckard.capture:main"
+deckard-digest = "deckard.digest:main"
 
 [dependency-groups]
 dev = [

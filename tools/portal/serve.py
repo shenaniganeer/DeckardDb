@@ -1,10 +1,12 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
-project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), and the
+project's environment with the key from `.env` (records/plans/deckard-v1.md, step 8), the
 capture route, which starts and stops the capture loop, sets the account and realm and answers
-the loop's status file."""
+the loop's status file, and the digest route, which writes the items as text to paste into an
+agent's prompt."""
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -162,6 +164,43 @@ def capture(handler, body):
     return reply, "capture: status"
 
 
+DB = ROOT / "deckard.db"
+
+
+def digest(handler, body):
+    """With `list`, the characters stored under the current account and realm, read from the
+    database in process. Otherwise runs `deckard-digest` for the `characters` named, with the
+    shared tabs when `shared`, and answers its text and the lines it left in the game's words."""
+    account, realm = _read(ACCOUNT), _read(REALM)
+    if not account or not realm:
+        return {"error": "Set the account and realm on the Capture page."}, "digest: no account"
+    if body.get("list"):
+        if not DB.exists():
+            return {"characters": []}, "digest: no database"
+        with sqlite3.connect(DB) as con:
+            names = [r[0] for r in con.execute(
+                "SELECT DISTINCT character FROM item WHERE account=? AND realm=? AND character<>'' "
+                "ORDER BY character", (account, realm))]
+        return {"characters": names}, "digest: characters"
+    chosen = [str(c) for c in body.get("characters", [])]
+    if not chosen and not body.get("shared"):
+        return {"error": "Pick a character or the shared stash."}, "digest: nothing picked"
+    args = ["uv", "run", "--project", str(ROOT), "deckard-digest", "--json"]
+    for c in chosen:
+        args += ["--character", c]
+    if not body.get("shared"):
+        args.append("--no-shared")
+    if not chosen:
+        args.append("--shared-only")
+    run = process.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                      timeout=TIMEOUT_S)
+    if run.returncode:
+        err = run.stderr.strip().splitlines()[-1:] or ["no output"]
+        return {"error": "The digest failed: " + err[0]}, "digest: failed"
+    return json.loads(run.stdout), "digest: written"
+
+
 server.bind_all(ROOT, PROF)
-server.bind(ROOT, PROF, post={"/api/chat": chat, "/api/capture": capture}, quiet=["/api/capture"])
+server.bind(ROOT, PROF, post={"/api/chat": chat, "/api/capture": capture, "/api/digest": digest},
+            quiet=["/api/capture"])
 sys.exit(server.main(sys.argv[1:]))
