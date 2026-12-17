@@ -54,13 +54,17 @@ PLACED = {
     "shot-52": "Superior Mage Plate, stash personal 4,0",
     "shot-53": "Superior Dusk Shroud, stash personal 4,3",
     "shot-55": "Doom Fist, stash personal 8,3",
+    # A J whose tail falls below the line window; a tooltip with its left side mirrored, whose
+    # top lies on a slot border.
+    "shot-56": "Aldur's Rhythm, stash personal 7,0",
+    "shot-57": "Cerebus' Bite, stash personal 2,3",
 }
 # Before any shared page label has shown, a shared stash item has no page to go under.
 NO_PAGE = {"shot-04", "shot-05"}
 # Samples of other characters, with no sheet open to name them: shot-33 wears nothing; SOCKETS
 # (shots 52-54) is a level-1 character with a stash of socketed bases.
 OTHER = {"shot-33": "TEST", "shot-52": "SOCKETS", "shot-53": "SOCKETS", "shot-54": "SOCKETS",
-         "shot-55": "KELTHANA"}
+         "shot-55": "KELTHANA", "shot-56": "UMPLE_NU", "shot-57": "UMPLE_NU"}
 
 
 def test_the_loop_places_every_hovered_sample_item(samples, tmp_path):

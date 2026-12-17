@@ -333,7 +333,8 @@ def labelled(samples: Path) -> list[tuple[str, list[str], np.ndarray, str]]:
 def learn(lines) -> list[Glyph]:
     """Glyphs from labelled lines. First from lines whose empty columns cut them into one piece
     per non-space character; then, reading every line with those, from the placed glyphs of each
-    line read exactly. Identical bitmaps of one character are kept once."""
+    line read with one glyph per transcribed character and its spaces in place, named by the
+    transcript. Identical bitmaps of one character are kept once."""
     seen: dict[tuple, Glyph] = {}
 
     def add(ch, bits):
@@ -361,8 +362,13 @@ def learn(lines) -> list[Glyph]:
         if not text:
             continue
         got = _match(cls, names, first)
-        if "".join(s[0] for s in _spans(got)) == text:
-            for ch, x0, x1, _ in got:
+        read = "".join(s[0] for s in _spans(got))
+        chars = text.replace(" ", "")
+        # A line read with every glyph placed but some misnamed, as a J whose tail falls below
+        # the window reads I: each placed glyph takes the transcript's character.
+        if (len(read) == len(text) and len(got) == len(chars)
+                and all((a == " ") == (b == " ") for a, b in zip(read, text))):
+            for ch, (_, x0, x1, _) in zip(chars, got):
                 add(ch, cls[:, x0:x1] >= 0)
     return sorted(seen.values(), key=lambda g: (g.char, g.bits.shape[1], g.bits.tobytes()))
 

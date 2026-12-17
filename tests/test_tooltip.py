@@ -10,6 +10,9 @@ from deckard import tooltip
 # Tooltips found only around their hovered item (tooltip.near), by the item: the frame alone
 # shows one side.
 AROUND = {"shot-50": (2151, 739, 2210, 929)}
+# Tooltips found only with one side mirrored about their hovered item: the left side lies over
+# the dark panel border. Its left is the mirror image; its top is snapped to the darkening.
+MIRRORED = {"shot-57": (349, 483, 473, 607)}
 
 
 def test_finds_every_tooltip(samples, shot):
@@ -18,7 +21,12 @@ def test_finds_every_tooltip(samples, shot):
     expected = json.loads((samples / "expected" / "tooltips.json").read_text(encoding="utf-8"))
     refs = tooltip.load_references(samples / "references")
     rgb = np.asarray(Image.open(samples / "screens" / f"{shot}.png").convert("RGB"))
-    tips = tooltip.near(rgb, refs, [AROUND[shot]]) if shot in AROUND else tooltip.find(rgb, refs)
+    if shot in AROUND:
+        tips = tooltip.near(rgb, refs, [AROUND[shot]])
+    elif shot in MIRRORED:
+        tips = tooltip.near(rgb, refs, [MIRRORED[shot]], mirrored=True)
+    else:
+        tips = tooltip.find(rgb, refs)
     got = sorted([t.left, t.top, t.right, t.bottom, t.body_bottom] for t in tips)
     assert got == sorted(expected[shot]), "box differs from samples/expected/tooltips.json"
 
