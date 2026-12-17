@@ -147,7 +147,7 @@ def _text(g: dict) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Print the grail of the account and realm set on "
                                              "the Capture page.")
-    ap.add_argument("--json", action="store_true", help="print the grail as JSON for the portal")
+    ap.add_argument("--json", action="store_true", help="print the grail as JSON")
     ap.add_argument("--candidates", action="store_true",
                     help="print every name the item tables offer, tab-separated, for writing "
                          "the list")

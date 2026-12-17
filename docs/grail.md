@@ -4,7 +4,10 @@
 some character or shared tab of the account and realm set on the Capture page holds it
 ([records/decisions.md](../records/decisions.md), "The grail counts an item while the account
 holds it"). `uv run deckard-grail` prints each kind's found and total, then the names still
-missing; `--json` gives the same for the portal.
+missing. The Grail box on the portal's Capture page (`tools/portal/grail.html`) shows the same
+through the `/api/grail` route, which runs `deckard.grail` inside the portal: it and what it
+imports use only the standard library. The box counts again whenever the capture status shows a
+new read, account or realm.
 
 An item is matched by its record's rarity (unique, set, runeword) and its name, ignoring case and
 spacing. An unidentified unique or set item whose base has more than one entry has no name, so

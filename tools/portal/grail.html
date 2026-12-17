@@ -1,0 +1,96 @@
+<!-- The Grail panel, put in the Capture page at its GRAIL placeholder (tools/portal/topics.py).
+     It counts again whenever the capture status shows a new read, account or realm. -->
+<style>
+  #grail { margin-top: 24px; }
+  #grail .head { display: flex; gap: 16px; align-items: center; margin: 0 0 8px; }
+  #grail .head label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  #grail .head input { padding: 0; }
+  #gnote { font-size: 13px; color: #c9c9cf; margin: 0 0 8px; }
+  #ggroups h3 { font-size: 13px; margin: 10px 0 4px; font-weight: 600; }
+  #ggroups .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  #ggroups .chips span { font-size: 12px; padding: 1px 6px; border-radius: 3px; background: #33343a;
+                         color: #75767e; }
+  #ggroups .chips span.have { background: #2f9e44; color: #fff; }
+</style>
+<section id="grail" class="tab">
+  <div class="head"><h2 style="margin:0">Grail</h2>
+    <label><input type="checkbox" id="gmissing">Only missing</label></div>
+  <div id="gkinds" class="tabrow"></div>
+  <p id="gnote"></p>
+  <div id="ggroups"></div>
+</section>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const KINDS = {uniques: "Uniques", sets: "Set items", runewords: "Runewords"};
+  let data = null, seen = null;
+  const kind = () => localStorage.getItem("grailKind") || "uniques";
+  el("gmissing").checked = localStorage.getItem("grailMissing") === "1";
+  el("gmissing").addEventListener("change", () => {
+    localStorage.setItem("grailMissing", el("gmissing").checked ? "1" : "");
+    draw();
+  });
+
+  function where(h) {
+    const [character, container, tab] = h;
+    return (character || "Shared") + ", " + container + (tab ? " " + tab : "");
+  }
+
+  function draw() {
+    const kinds = el("gkinds"), note = el("gnote"), groups = el("ggroups");
+    kinds.replaceChildren(); groups.replaceChildren(); note.textContent = "";
+    if (!data) return;
+    if (data.error) { note.textContent = data.error; return; }
+    for (const [k, label] of Object.entries(KINDS)) {
+      const d = data.kinds[k], b = document.createElement("button");
+      b.textContent = `${label} ${d.found}/${d.total}`;
+      if (k === kind()) b.className = "on";
+      b.addEventListener("click", () => { localStorage.setItem("grailKind", k); draw(); });
+      kinds.appendChild(b);
+    }
+    const d = data.kinds[kind()], notes = [];
+    if (d.unnamed) notes.push(`${d.unnamed} unidentified with no name, not counted`);
+    if (d.off_list.length) notes.push("held but not on the list: " + d.off_list.join(", "));
+    note.textContent = notes.join(". ");
+    const byGroup = new Map();
+    for (const e of d.entries) {
+      if (!byGroup.has(e.group)) byGroup.set(e.group, []);
+      byGroup.get(e.group).push(e);
+    }
+    const missingOnly = el("gmissing").checked;
+    for (const group of [...byGroup.keys()].sort()) {
+      const entries = byGroup.get(group).sort((a, b) => a.name.localeCompare(b.name));
+      const shown = missingOnly ? entries.filter(e => !e.held.length) : entries;
+      if (!shown.length) continue;
+      if (group) {
+        const h = document.createElement("h3");
+        h.textContent = `${group} ${entries.filter(e => e.held.length).length}/${entries.length}`;
+        groups.appendChild(h);
+      }
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const e of shown) {
+        const c = document.createElement("span");
+        c.textContent = e.name;
+        if (e.held.length) { c.className = "have"; c.title = e.held.map(where).join("\n"); }
+        chips.appendChild(c);
+      }
+      groups.appendChild(chips);
+    }
+  }
+
+  async function load() {
+    try {
+      const r = await fetch("/api/grail", {method: "POST",
+        headers: {"Content-Type": "application/json", "@@HEADER@@": "1"}, body: "{}"});
+      data = await r.json();
+    } catch (err) { data = {error: "The portal did not answer: " + err}; }
+    draw();
+  }
+
+  document.addEventListener("capture-status", e => {
+    const s = e.detail, key = JSON.stringify([s.account, s.realm, s.last]);
+    if (key !== seen) { seen = key; load(); }
+  });
+})();
+</script>

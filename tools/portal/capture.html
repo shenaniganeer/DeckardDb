@@ -71,6 +71,7 @@
   <span><i class="cell e"></i>Empty</span>
 </div>
 <div id="tabs"></div>
+@@GRAIL@@
 </main>
 <aside>@@DIGEST@@</aside>
 </div>
@@ -134,6 +135,7 @@ function doll(slots) {
 let followed = null;        // the stash tab and page the game showed when last followed
 function show(s) {
   latest = s;
+  document.dispatchEvent(new CustomEvent("capture-status", {detail: s}));
   // The stash tile turns with the game's stash; a tab picked here holds until the game turns.
   const now = JSON.stringify(s.shown || null);
   if (s.shown && now !== followed) {

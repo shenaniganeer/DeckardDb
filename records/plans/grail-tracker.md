@@ -16,7 +16,7 @@ the grail counts is the user's, written to the format in docs/grail.md.
 
 ### 2. The grail box on the Capture page
 
-- **Status:** open
+- **Status:** done
 - **Intent:** a Grail box on the Capture page shows each kind's found and total, uniques grouped
   by base type, set items by set, held entries with where they are and missing ones dimmed, with
   a toggle to show only the missing; the unnamed count and the held items off the list show
