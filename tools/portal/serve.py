@@ -1,8 +1,8 @@
 """The project's portal: the kit's portal plus the chat route, which runs `deckard-ask` in the
 project's environment with the key from `.env` (records/decisions.md, "Parsing is local and only
 chat questions go to Gemini"), the capture route, which starts and stops the capture loop, sets the account and realm and answers
-the loop's status file, and the digest route, which writes the items as text to paste into an
-agent's prompt."""
+the loop's status file, the digest route, which writes the items as text to paste into an
+agent's prompt, and the grail route, which counts the grail list's items the account holds."""
 
 import json
 import os
@@ -200,7 +200,29 @@ def digest(handler, body):
     return json.loads(run.stdout), "digest: written"
 
 
+def grail(handler, body):
+    """The grail of the current account and realm, computed in process: deckard.grail and what it
+    imports use only the standard library, so the portal's interpreter runs them from src/."""
+    account, realm = _read(ACCOUNT), _read(REALM)
+    if not account or not realm:
+        return {"error": "Set the account and realm on the Capture page."}, "grail: no account"
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+    from deckard import grail as g, store
+    try:
+        lists = g.load()
+    except (SystemExit, ValueError) as e:
+        return {"error": str(e)}, "grail: no list"
+    s = store.Store(DB)
+    try:
+        kinds = g.grail(s.tabs(), account, realm, lists)
+    finally:
+        s.close()
+    return {"account": account, "realm": realm, "kinds": kinds}, "grail: counted"
+
+
 server.bind_all(ROOT, PROF)
-server.bind(ROOT, PROF, post={"/api/chat": chat, "/api/capture": capture, "/api/digest": digest},
-            quiet=["/api/capture"])
+server.bind(ROOT, PROF, post={"/api/chat": chat, "/api/capture": capture, "/api/digest": digest,
+                              "/api/grail": grail},
+            quiet=["/api/capture", "/api/grail"])
 sys.exit(server.main(sys.argv[1:]))
