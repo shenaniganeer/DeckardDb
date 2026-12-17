@@ -55,13 +55,13 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 3. Totals from the items
 
-- **Status:** open
-- **Intent:** `deckard.stats.items(store, account, realm, character, weapon_set)` sums each stat
+- **Status:** done
+- **Intent:** `deckard.stats.items(tabs, account, realm, character, weapon_set)` sums each stat
   over the equipped pieces (the hands of that weapon set only), the charms in the inventory, and
   the set bonuses the worn pieces earn (`setitems` partial bonuses by pieces worn, `sets` full
-  bonus). A line's game string key names its stat through `itemstatcost`; a per-level line is
-  multiplied by the sheet's level. It fails naming the item for a record with no `stats`, an
-  unidentified item, or a line whose key names no stat or several. `uv run deckard-stats
+  bonus). A line's game string key names its stat through `itemstatcost`; a per-level line counts
+  at the number it printed. It fails naming the item for a record with no `stats`, an
+  unidentified item, or a line no string writes or several figures share (docs/stats.md). `uv run deckard-stats
   <character>` prints faster cast rate, faster hit recovery, attack speed, run/walk, magic and
   gold find, life and mana leech, crushing blow, deadly strike, open wounds, resistances, absorb
   and damage reduction, by weapon set.
