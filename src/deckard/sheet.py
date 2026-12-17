@@ -35,6 +35,13 @@ DIGITS = str.maketrans({"I": "1", "Ø": "0"})
 CLASS_EDITS = 3    # a class reading at most this many letters from its class name
 CLASS_MARGIN = 3   # and every other class name at least this many further
 NAME_FORM = re.compile(r"[A-Z][A-Z_-]{1,15}")   # D2R: 2 to 16 letters, with - or _
+# OCR reads an underscore as a gap between words, and also splits names that have none. In a gap
+# that holds an underscore, some row at or just below the words' bottoms (UNDER_PX, in the 2x
+# image) is BRIGHT across at least UNDER_SHARE of the gap: 0.75 on Umple_Nu, at most 0.2 on
+# Zlechak's split letters.
+BRIGHT = 150
+UNDER_SHARE = 0.5
+UNDER_PX = 8
 
 
 class SheetError(ValueError):
@@ -70,7 +77,21 @@ async def _ocr(img: Image.Image) -> str:
     engine = OcrEngine.try_create_from_user_profile_languages()
     if engine is None:
         raise SheetError("Windows has no text recognition language installed")
-    return " / ".join(line.text for line in (await engine.recognize_async(bmp)).lines)
+    grey = np.asarray(img.convert("L"))
+    return " / ".join(_joined(line.words, grey) for line in (await engine.recognize_async(bmp)).lines)
+
+
+def _joined(words, grey: np.ndarray) -> str:
+    """A line's words, joined by "_" across a gap that holds an underscore, else by a space."""
+    out = words[0].text
+    for a, b in zip(words, words[1:]):
+        ra, rb = a.bounding_rect, b.bounding_rect
+        x0, x1 = int(ra.x + ra.width), int(rb.x)
+        y1 = int(max(ra.y + ra.height, rb.y + rb.height))
+        gap = grey[y1 - UNDER_PX:y1 + UNDER_PX, x0:x1] > BRIGHT
+        under = x1 > x0 and gap.size and gap.mean(axis=1).max() >= UNDER_SHARE
+        out += ("_" if under else " ") + b.text
+    return out
 
 
 def _text(rgb: np.ndarray, box) -> str:
@@ -112,7 +133,8 @@ def selected(rgb: np.ndarray) -> Character:
 
 
 def _character(name: str, line: str) -> Character:
-    name = name.replace(" ", "")
+    # The selection list prints names in small capitals, which OCR reads in either case.
+    name = name.replace(" ", "").upper()
     if not NAME_FORM.fullmatch(name):
         raise SheetError(f"name read as {name!r}, not a character name")
     m = re.fullmatch(r"LEVEL\s+(\S+)\s+(.+)", line)
