@@ -10,8 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _page(name: str):
-    return lambda: page.fill((Path(__file__).parent / name).read_text(encoding="utf-8"),
-                             profile.load(ROOT))
+    """A page, with the Copy for an agent panel (digest.html) where it writes @@DIGEST@@."""
+    here = Path(__file__).parent
+    return lambda: page.fill((here / name).read_text(encoding="utf-8").replace(
+        "@@DIGEST@@", (here / "digest.html").read_text(encoding="utf-8")), profile.load(ROOT))
 
 
 def topics(kit):
