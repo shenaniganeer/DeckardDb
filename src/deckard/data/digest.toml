@@ -1,0 +1,182 @@
+# The agent digest's wording (records/decisions.md, "The agent digest writes items in trade
+# shorthand"). Edit freely; `uv run deckard-digest` prints the result.
+#
+# [stats]: one entry per game string key a roll names. `re` must match the roll's whole line as
+# the game prints it; `out` is written in its place, with {1}, {2}... the regex's groups and {hi}
+# "/<top of range>" when the line's one roll has a range, else nothing. A line whose key has no
+# entry, or whose regex does not match, is written in the game's own words and counted.
+
+# The digest's first lines, telling the agent how to read it.
+legend = """
+Item names imply fixed stats; numbers are the rolls that vary, as value/top-of-range where known.
+E equipped, I inventory, C cube, S stash (S1-S5 shared pages, G gems, R runes, M materials).
+rh/lh right/left hand, 1/2 weapon set. m magic, r rare, c crafted, sup superior. ? some lines unread.
+"""
+
+[containers]
+equipped = "E"
+inventory = "I"
+cube = "C"
+
+[tabs]
+personal = "S"
+"shared 1" = "S1"
+"shared 2" = "S2"
+"shared 3" = "S3"
+"shared 4" = "S4"
+"shared 5" = "S5"
+gems = "G"
+runes = "R"
+materials = "M"
+
+[slots]
+helm = "helm"
+"body armor" = "armor"
+amulet = "amu"
+"left ring" = "ringL"
+"right ring" = "ringR"
+belt = "belt"
+gloves = "gloves"
+boots = "boots"
+"right hand I" = "rh1"
+"left hand I" = "lh1"
+"right hand II" = "rh2"
+"left hand II" = "lh2"
+
+# The prefix before the base of an item whose own name says nothing the agent needs.
+[rarities]
+magic = "m"
+rare = "r"
+crafted = "c"
+superior = "sup"
+
+[stats]
+# Defence and damage
+Modstr2v = { re = '^\+(\d+)% Enhanced Defense$', out = 'edef{1}{hi}' }
+ModStr1i = { re = '^\+(\d+) Defense$', out = 'def{1}{hi}' }
+ModStr6a = { re = '^\+(\d+) Defense vs\. Missile$', out = 'defmissile{1}{hi}' }
+strModEnhancedDamage = { re = '^\+(\d+)% Enhanced Damage$', out = 'ed{1}{hi}' }
+ModStr1g = { re = '^\+(\d+) to Minimum Damage$', out = 'mindmg{1}{hi}' }
+ModStr1f = { re = '^\+(\d+) to Maximum Damage$', out = 'maxdmg{1}{hi}' }
+ModStr5b = { re = '^Damage \+(\d+)$', out = 'dmg+{1}{hi}' }
+ModStr4f = { re = '^\+(\d+)% Damage to Undead$', out = 'undead%{1}{hi}' }
+ModStr4e = { re = '^\+(\d+)% Damage to Demons$', out = 'demon%{1}{hi}' }
+ModStr1h = { re = '^\+(\d+) to Attack Rating$', out = 'ar{1}{hi}' }
+ModStr4c = { re = '^(\d+)% Bonus to Attack Rating$', out = 'ar%{1}{hi}' }
+ModStr4j = { re = '^\+(\d+) to Attack Rating against Demons$', out = 'ardemon{1}{hi}' }
+ModStr4k = { re = '^\+(\d+) to Attack Rating against Undead$', out = 'arundead{1}{hi}' }
+ModStr5c = { re = '^\+(\d+)% Chance of Crushing Blow$', out = 'cb{1}{hi}' }
+ModStr1y = { re = '^Knockback$', out = 'knockback' }
+strModColdDamage = { re = '^\+(\d+) cold damage$', out = 'cold{1}{hi}' }
+strModColdDamageRange = { re = '^Adds (\d+)-(\d+) cold damage$', out = 'cold{1}-{2}' }
+strModFireDamageRange = { re = '^Adds (\d+)-(\d+) fire damage$', out = 'fire{1}-{2}' }
+strModLightningDamageRange = { re = '^Adds (\d+)-(\d+) lightning damage$', out = 'ltng{1}-{2}' }
+strModPoisonDamage = { re = '^\+(\d+) poison damage over (\d+) seconds$', out = 'pois{1}over{2}s' }
+
+# Speed
+ModStr4m = { re = '^\+(\d+)% Increased Attack Speed$', out = 'ias{1}{hi}' }
+ModStr4v = { re = '^\+(\d+)% Faster Cast Rate$', out = 'fcr{1}{hi}' }
+ModStr4p = { re = '^\+(\d+)% Faster Hit Recovery$', out = 'fhr{1}{hi}' }
+ModStr4s = { re = '^\+(\d+)% Faster Run/Walk$', out = 'frw{1}{hi}' }
+
+# Leech and recovery
+ModStr2z = { re = '^(\d+)% Life stolen per hit$', out = 'll{1}{hi}' }
+ModStr2y = { re = '^(\d+)% Mana stolen per hit$', out = 'ml{1}{hi}' }
+ModitemHPaK = { re = '^\+(\d+) Life after each Kill$', out = 'lak{1}{hi}' }
+ModStr6c = { re = '^\+(\d+) Life after each Demon Kill$', out = 'ladk{1}{hi}' }
+ModStr5f = { re = '^\+(\d+) to Mana after each Kill$', out = 'mak{1}{hi}' }
+ModStr2l = { re = '^Replenish Life \+(\d+)$', out = 'repl{1}{hi}' }
+ModStr4g = { re = '^Regenerate Mana (\d+)%$', out = 'mreg{1}{hi}' }
+ModStr3w = { re = '^\+(\d+)% Damage Taken Goes To Mana$', out = 'dmg2mana{1}{hi}' }
+
+# Attributes, life and mana
+ModStr1a = { re = '^\+(\d+) to Strength$', out = 'str{1}{hi}' }
+ModStr1b = { re = '^\+(\d+) to Dexterity$', out = 'dex{1}{hi}' }
+ModStr1c = { re = '^\+(\d+) to Vitality$', out = 'vit{1}{hi}' }
+ModStr1d = { re = '^\+(\d+) to Energy$', out = 'ene{1}{hi}' }
+Moditem2allattrib = { re = '^\+(\d+) to all Attributes$', out = 'allattr{1}{hi}' }
+ModStr1u = { re = '^\+(\d+) to Life$', out = 'life{1}{hi}' }
+ModStr2g = { re = '^Increase Maximum Life (\d+)%$', out = 'life%{1}{hi}' }
+ModStr1e = { re = '^\+(\d+) to Mana$', out = 'mana{1}{hi}' }
+ModStr5d = { re = '^\+(\d+) Maximum Stamina$', out = 'stam{1}{hi}' }
+
+# Resistances, absorb and reduction
+strModAllResistances = { re = '^All Resistances \+(\d+)$', out = '@{1}{hi}' }
+# A resistance may be negative (Magic Resist -52%): the sign is kept, a + dropped.
+ModStr1j = { re = '^Fire Resist \+?(-?\d+)%$', out = 'fr{1}{hi}' }
+ModStr1k = { re = '^Cold Resist \+?(-?\d+)%$', out = 'cr{1}{hi}' }
+ModStr1l = { re = '^Lightning Resist \+?(-?\d+)%$', out = 'lr{1}{hi}' }
+ModStr1n = { re = '^Poison Resist \+?(-?\d+)%$', out = 'pr{1}{hi}' }
+ModStr1m = { re = '^Magic Resist \+?(-?\d+)%$', out = 'mr{1}{hi}' }
+ModStr5g = { re = '^Fire Absorb \+(\d+)%$', out = 'fabs%{1}{hi}' }
+ModStr5m = { re = '^Cold Absorb \+(\d+)%$', out = 'cabs%{1}{hi}' }
+ModStr5h = { re = '^\+(\d+) Fire Absorb$', out = 'fabs{1}{hi}' }
+ModStr5n = { re = '^\+(\d+) Cold Absorb$', out = 'cabs{1}{hi}' }
+ModStr5j = { re = '^\+(\d+) Lightning Absorb$', out = 'labs{1}{hi}' }
+ModStr5l = { re = '^\+(\d+) Magic Absorb$', out = 'mabs{1}{hi}' }
+ModStr2u = { re = '^Damage Reduced by (\d+)$', out = 'dr{1}{hi}' }
+ModStr2uPercent = { re = '^Physical Damage Received Reduced by (\d+)%$', out = 'pdr{1}{hi}' }
+ModStr2t = { re = '^Magic Damage Reduced by (\d+)$', out = 'mdr{1}{hi}' }
+ModStr1v = { re = '^Attacker Takes Damage of (\d+)$', out = 'thorns{1}{hi}' }
+ModStr4b = { re = '^Half Freeze Duration$', out = 'hfd' }
+ModStr3r = { re = '^Poison Length Reduced by (\d+)%$', out = 'plr{1}{hi}' }
+
+# Elemental skill damage and pierce
+ModitemdamFiresk = { re = '^\+(\d+)% to Fire Skill Damage$', out = 'fire%{1}{hi}' }
+ModitemdamColdsk = { re = '^\+(\d+)% to Cold Skill Damage$', out = 'cold%{1}{hi}' }
+ModitemdamLtngsk = { re = '^\+(\d+)% to Lightning Skill Damage$', out = 'ltng%{1}{hi}' }
+ModitemdamPoissk = { re = '^\+(\d+)% to Poison Skill Damage$', out = 'pois%{1}{hi}' }
+Moditemenresfiresk = { re = '^-(\d+)% to Enemy Fire Resistance$', out = '-fres{1}{hi}' }
+Moditemenrescoldsk = { re = '^-(\d+)% to Enemy Cold Resistance$', out = '-cres{1}{hi}' }
+Moditemenresltngsk = { re = '^-(\d+)% to Enemy Lightning Resistance$', out = '-lres{1}{hi}' }
+Moditemenrespoissk = { re = '^-(\d+)% to Enemy Poison Resistance$', out = '-pres{1}{hi}' }
+ModStrMagPierce = { re = '^-(\d+)% to Enemy Magic Resistance$', out = '-mres{1}{hi}' }
+ModStrDamPierce = { re = '^-(\d+)% to Enemy Physical Damage Resistance$', out = '-physres{1}{hi}' }
+
+# Class skills
+ModStr3a = { re = '^\+(\d+) to Amazon Skill Levels$', out = '+{1}{hi}ama' }
+ModStr3b = { re = '^\+(\d+) to Paladin Skill Levels$', out = '+{1}{hi}pala' }
+ModStr3c = { re = '^\+(\d+) to Necromancer Skill Levels$', out = '+{1}{hi}necro' }
+ModStr3d = { re = '^\+(\d+) to Sorceress Skill Levels$', out = '+{1}{hi}sorc' }
+ModStr3e = { re = '^\+(\d+) to Barbarian Skill Levels$', out = '+{1}{hi}barb' }
+ModStre8a = { re = '^\+(\d+) to Druid Skill Levels$', out = '+{1}{hi}druid' }
+ModStre8b = { re = '^\+(\d+) to Assassin Skill Levels$', out = '+{1}{hi}sin' }
+ModStrge9 = { re = '^\+(\d+) to Warlock Skills$', out = '+{1}{hi}warlock' }
+
+# Skill tabs and single skills: the skill or tab by its game name, the class it implies dropped.
+StrSklTabItem1 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem3 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem5 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem17 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem19 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem20 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem21 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem23 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+StrSklTabItem24 = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStr3i = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8h = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8j = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8m = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8n = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8o = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8p = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8t = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8u = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ModStre8y = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ItemModifierClassSkill = { re = '^\+(\d+) to (.+) \(\w+ Only\)$', out = '+{1}{hi} {2}' }
+ItemModifierNonClassSkill = { re = '^\+(\d+) to (.+?)(?: \(\w+ Only\))?$', out = '+{1}{hi} {2}' }
+
+# Auras, charges and procs
+ModitemAura = { re = '^Level (\d+) (.+) Aura When Equipped$', out = '{2} aura{1}{hi}' }
+ModStre10d = { re = '^Level (\d+) (.+) \((\d+)/(\d+) Charges\)$', out = '{2} lvl{1} {4}charges' }
+ItemExpansiveChanc2 = { re = '^(\d+)% Chance to cast level (\d+) (.+) when struck$', out = '{1}% lvl{2} {3} when struck' }
+
+# Finding and utility
+ModStr1x = { re = '^(\d+)% Better Chance of Getting Magic Items$', out = 'mf{1}{hi}' }
+ModStr1w = { re = '^(\d+)% Extra Gold from Monsters$', out = 'gf{1}{hi}' }
+Moditem2ExpG = { re = '^\+(\d+)% to Experience Gained$', out = 'xp{1}{hi}' }
+ModitemRedVendP = { re = '^Reduces all Vendor Prices (\d+)%$', out = 'price-{1}{hi}' }
+ModStr3f = { re = '^\+(\d+) to Light Radius$', out = 'light{1}{hi}' }
+ModStr2i = { re = '^Increase Maximum Durability (\d+)%$', out = 'dur%{1}{hi}' }
+ModStre9u = { re = '^Repairs (\d+) durability in (\d+) seconds$', out = 'repair{1}per{2}s' }
+ModStr3h = { re = '^Requirements -(\d+)%$', out = 'req-{1}{hi}' }
