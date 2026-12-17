@@ -38,6 +38,17 @@ The capture loop reads the shown tab while the character's class is stored from 
 each box's level once seen clear of tooltips, and stores the tab once all 18 boxes are seen. A
 level in a box where the class has no skill raises: the tree shown is another character's.
 
+### Hard points
+
+`skills.hard_points` takes each stored level less the `+skills` of the items
+`skills.bonus_items` picks (records/decisions.md, "Hard points subtract worn gear in the active
+weapon set and inventory charms"). A line counts toward a skill when it is `+N to All Skills`,
+`+N to <class> Skill Levels`, `+N to <tab> Skills (<class> Only)` for the skill's tab, or
+`+N to <skill> (<class> Only)`. A tab line's words differ from the tab's name ("Cold Skills" for
+Cold Spells), so it names the class's tab sharing the most words. Skills granted to other classes
+(`+N to Teleport` with no class) are not counted. An unidentified item, or a skill left below 1,
+raises.
+
 ## What the store keeps
 
 Besides the items (docs/capture.md), the store keeps, per account, realm and character:

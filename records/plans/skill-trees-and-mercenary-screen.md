@@ -54,12 +54,23 @@ Necromancer.
 
 ### 3b. Hard points from the items
 
-- **Status:** blocked by the user's ruling on which stored items' `+skills` count
+- **Status:** done
 - **Intent:** `deckard.skills.hard_points` subtracts the `+skills` lines of the character's
   stored items from each stored level, failing with the item's name while one is unread.
 - **Files:** src/deckard/skills.py, docs/skills.md, tests/test_skills.py.
 - **Check:** `uv run pytest tests/test_skills.py` passes, deducing hard points on a hand-built
   store.
+
+### 3c. White numbers
+
+- **Status:** blocked by a skill tree sample whose numbers are white (a character wearing no
+  `+skills` item)
+- **Intent:** `skills.read` reads white numbers as it reads blue ones (records/decisions.md, "A
+  skill tree number may be white"), from templates learnt on that sample.
+- **Files:** src/deckard/skills.py, src/deckard/data/skill_digits.npz, docs/skills.md,
+  tests/test_skills.py.
+- **Check:** `uv run pytest tests/test_skills.py` passes with the white sample in
+  samples/expected/skills.json.
 
 ### 4. The mercenary screen
 
