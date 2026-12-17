@@ -351,3 +351,10 @@ after it leaves. No found-log is kept.
 `src/deckard/data/grail.toml` holds the user's holy grail list of rare uniques, set items and
 runewords, written by another agent to the format in docs/grail.md. Held items the list leaves out
 show in the Grail box as a count, listed when clicked.
+
+## A skill's level is its hard points plus the stored items' +skills (2026-12-17, User)
+
+The capture loop reads only the hard points the skill tree prints; it does not hover skills for
+their tooltips. A skill's level is those points plus the `+skills` rolls of the items the store
+holds for the character, so the player hovers nothing extra, and a level is short while any of
+those items is unread.
