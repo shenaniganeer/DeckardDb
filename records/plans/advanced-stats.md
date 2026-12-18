@@ -100,7 +100,7 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 6. Passive skills and item auras
 
-- **Status:** open
+- **Status:** done
 - **Intent:** `data/stats.toml` gains "Skill attack speed" (`attackrate`) and "Skill run speed"
   (`velocitypercent`) (records/decisions.md, "Skill attack speed and skill run speed are figures
   of their own"), and the totals add: the `passivestat` effects of the character's skills flagged
@@ -143,12 +143,22 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 - **Check:** `uv run pytest tests/test_panels.py tests/test_capture.py tests/test_store.py`
   passes, reading each sample's difficulty and the two quests as the expected file gives them.
 
-### 9. The chat sees the figures, docs and close
+### 9. The chat sees the figures
 
-- **Status:** open
-- **Intent:** the state file and the agent digest give each character's figures and hard
-  points, and a character whose figures fail gives the failure in their place; docs/stats.md
-  describes the method. The plan is deleted and the entry closed.
+- **Status:** done
+- **Intent:** the state file and the agent digest give each character's figures by weapon set
+  and its hard skill points, as `deckard.stats.totals` gives them, and a character whose figures
+  fail gives the failure in their place. Built ahead of phases 4, 5 and 8 (user, 2026-12-17);
+  their figures join it as each lands.
 - **Files:** src/deckard/store.py, src/deckard/digest.py, src/deckard/data/digest.toml,
   docs/stats.md, tests/test_store.py, tests/test_digest.py.
+- **Check:** `uv run pytest tests/test_store.py tests/test_digest.py` passes: a stored character
+  with items and a tree gives its figures and hard points, and one with an unread item gives the
+  failure naming it.
+
+### 10. Docs and close
+
+- **Status:** blocked by phases 4, 5 and 8
+- **Intent:** docs/stats.md describes the whole method; the plan is deleted and the entry closed.
+- **Files:** docs/stats.md.
 - **Check:** `turbine run docket.cli sweep --id advanced-stats --confirm` reads GONE.

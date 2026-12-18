@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 
+from deckard import item, lines
 from deckard.store import Place, Store
 
 
@@ -66,6 +67,33 @@ def test_characters_skills_and_mercenaries_are_kept_and_written(tmp_path):
     assert "Acct|Online SC|KEL|Cold Spells|Frozen Orb|20" in text and "Ice Bolt" not in text
     assert "Acct|Online SC|KEL|Aiden|Desert Mercenary|88" in text
     assert "Acct|Online SC|KEL|mercenary||helm|Andariel's Visage" in text
+    s.close()
+
+
+def _amulet(*texts):
+    return {"name": "", "base": "Amulet", "code": "amu", "rarity": "magic", "ethereal": False,
+            "sockets": 0, "rolls": [], "review": [],
+            "stats": [item._stat(t, lines.match(t)[0]) for t in texts]}
+
+
+def test_advanced_stats_and_hard_points_are_written_or_the_failure(tmp_path):
+    state = tmp_path / "deckard_state.md"
+    s = Store(tmp_path / "deckard.db", state)
+    s.put_sheet("Acct", "Online SC", "BAR", "Barbarian", 80)
+    s.replace_skill_tab("Acct", "Online SC", "BAR", "Combat Masteries", {"Natural Resistance": 3})
+    s.put(Place("Acct", "Online SC", "BAR", "equipped", "", "amulet"),
+          _amulet("+1 to Masteries (Barbarian Only)", "Fire Resist +10%"))
+    s.put_sheet("Acct", "Online SC", "OLD", "Sorceress", 70)
+    s.put(Place("Acct", "Online SC", "OLD", "equipped", "", "right ring"), _rec("Nagelring"))
+    text = state.read_text(encoding="utf-8")
+    # Natural Resistance at 2 hard points and +1: 28% to each resistance, and 10% more fire.
+    assert ("Acct|Online SC|BAR|I|Fire resistance 38; Cold resistance 28; "
+            "Lightning resistance 28; Poison resistance 28") in text
+    assert "Acct|Online SC|BAR|I and II|Natural Resistance 2" in text
+    assert "Acct|Online SC|OLD||cannot be worked out: OLD's skill tree is not stored" in text
+    s.replace_skill_tab("Acct", "Online SC", "OLD", "Cold Spells", {"Ice Bolt": 1})
+    assert ("Nagelring (right ring): read before stat lines were kept"
+            in state.read_text(encoding="utf-8"))
     s.close()
 
 

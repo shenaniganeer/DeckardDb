@@ -75,6 +75,7 @@ def test_digest_groups_by_character_and_container_and_merges_like_items():
     lines = d.text.splitlines()
     body = lines[lines.index("@KEL"):]
     assert body == ["@KEL",
+                    "Adv! KEL's character sheet is not stored; open it in the game",
                     "E belt:Verdungo's Hearty Cord edef132/140 vit31/40",
                     "I m Grand Charm life17 cr19 x2 | Verdungo's Hearty Cord edef132/140 vit31/40",
                     "@SHARED",
@@ -94,9 +95,35 @@ def test_digest_writes_class_level_skill_levels_and_mercenary():
     assert lines[lines.index("@KEL Sorceress 92"):] == [
         "@KEL Sorceress 92",
         "Sk Frozen Orb 20, Ice Bolt 1",
+        "Hard Frozen Orb 20, Ice Bolt 1 (1/2)",
+        "Adv1",
+        "Adv2",
         "Merc Aiden Desert Mercenary 88: helm:Verdungo's Hearty Cord edef132/140 vit31/40",
         "@ZED",
+        "Adv! ZED's character sheet is not stored; open it in the game",
         "Merc Bo Rogue Scout 9"]
+
+
+def test_digest_writes_hard_points_and_advanced_stats_by_weapon_set():
+    who = (A, R, "BAR")
+    amulet = _rec("", "Amulet", "magic") | {"code": "amu", "stats": [
+        {"line": "+1 to Masteries (Barbarian Only)", "key": "StrSklTabItem12", "value": [1]},
+        {"line": "+20% Faster Cast Rate", "key": "ModStr4v", "value": [20]}]}
+    wand = _rec("", "Wand", "magic") | {"code": "wnd", "stats": [
+        {"line": "+10% Faster Cast Rate", "key": "ModStr4v", "value": [10]}]}
+    tabs = {who + ("equipped", ""): {"amulet": (amulet, 1), "right hand II": (wand, 1)}}
+    d = digest.digest(tabs, A, R, shared=False, sheets={who: ("Barbarian", 80)},
+                      skills={who: {"Natural Resistance": ("Combat Masteries", 3)}})
+    lines = d.text.splitlines()
+    assert lines[lines.index("@BAR Barbarian 80") + 2:][:3] == [
+        "Hard Natural Resistance 2 (1/2)",
+        "Adv1 fcr20 fr28 cr28 lr28 pr28",
+        "Adv2 fcr30 fr28 cr28 lr28 pr28"]
+
+
+def test_every_figure_has_a_digest_code():
+    from deckard import stats
+    assert set(stats.figures()) <= set(digest.wording()["figures"])
 
 
 def test_an_unknown_tab_fails_loudly():

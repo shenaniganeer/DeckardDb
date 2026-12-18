@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from deckard import counts, store
+from deckard import counts, stats, store
 from deckard.settings import ROOT
 
 WORDING = Path(__file__).parent / "data" / "digest.toml"
@@ -112,6 +112,23 @@ def _group(container: str, tab: str, cells: dict[str, tuple[dict, int]],
     return f"{code} " + " | ".join(items)
 
 
+def figure_lines(figs: stats.Figures | stats.StatsError) -> list[str]:
+    """A character's hard skill points and each weapon set's non-zero advanced stats, or why they
+    cannot be worked out."""
+    w = wording()
+    if isinstance(figs, stats.StatsError):
+        return [f"{w['lines']['failed']} " + "; ".join(str(figs).splitlines())]
+    missing = set(stats.figures()) - set(w["figures"])
+    if missing:
+        raise ValueError(f"no digest code for figures {sorted(missing)} in {WORDING.name}")
+    out = [f"{w['lines']['hard']} " + ", ".join(f"{k} {v}" for k, v in figs.hard.items())
+           + f" ({w['sets'][figs.fit]})"] if figs.hard else []
+    for ws, values in figs.sets.items():
+        out.append(" ".join([f"{w['lines']['figures']}{w['sets'][ws]}",
+                             *(f"{w['figures'][k]}{v}" for k, v in values.items() if v)]))
+    return out
+
+
 def characters(tabs: dict, account: str, realm: str) -> list[str]:
     """The characters with stored items in one account and realm."""
     return sorted({k[2] for k in tabs if k[:2] == (account, realm) and k[2]})
@@ -146,6 +163,8 @@ def digest(tabs: dict, account: str, realm: str, chosen: list[str] | None = None
         if who in skills:
             out.append(f"{w['lines']['skills']} " + ", ".join(
                 f"{skill} {level}" for skill, (_, level) in skills[who].items()))
+        if name:
+            out += figure_lines(stats.of(tabs, sheets, skills, who))
         merc = " ".join(map(str, mercs.get(who, ())))
         for k in keys:
             line = _group(k[3], k[4], tabs[k], plain)

@@ -209,7 +209,8 @@ class Store:
 
     def write_state(self):
         """Rewrites the state file: one pipe-delimited line per stored item, then the characters,
-        their skill levels and their mercenaries, each under its own heading."""
+        their skill levels, their mercenaries, their advanced stats and their hard skill points,
+        each under its own heading."""
         rows = self.con.execute("SELECT account, realm, character, container, tab, cell, quantity, "
                                 "record FROM item "
                                 "ORDER BY account, realm, character, container, tab, cell")
@@ -224,9 +225,33 @@ class Store:
             if rows:
                 out += ["", f"## {heading}", "", columns]
                 out += ["|".join(map(str, row)) for row in rows]
+        out += _figures(self.tabs(), self.sheets(), self.skills())
         tmp = self.state.with_suffix(".tmp")
         tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
         tmp.replace(self.state)
+
+
+def _figures(tabs: dict, sheets: dict, trees: dict) -> list[str]:
+    """The state file's advanced stats and hard skill points sections (docs/stats.md): a
+    character's non-zero figures by weapon set, or why they cannot be worked out."""
+    from deckard import stats     # stats imports this module
+
+    adv, hard = [], []
+    for key, figs in stats.every_character(tabs, sheets, trees).items():
+        if isinstance(figs, stats.StatsError):
+            adv.append("|".join([*key, "", "cannot be worked out: "
+                                 + "; ".join(str(figs).splitlines())]))
+            continue
+        for ws, values in figs.sets.items():
+            adv.append("|".join([*key, ws, "; ".join(f"{k} {v}" for k, v in values.items() if v)]))
+        hard.append("|".join([*key, figs.fit, "; ".join(f"{k} {v}" for k, v in figs.hard.items())]))
+    out = []
+    for heading, columns, rows in (
+            ("Advanced stats", "account|realm|character|weapon set|figures", adv),
+            ("Hard skill points", "account|realm|character|weapon set|points", hard)):
+        if rows:
+            out += ["", f"## {heading}", "", columns, *rows]
+    return out
 
 
 def _line(r: dict) -> list[str]:

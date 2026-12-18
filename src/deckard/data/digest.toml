@@ -12,6 +12,9 @@ Item names imply fixed stats; numbers are the rolls that vary, as value/top-of-r
 E equipped, I inventory, C cube, S stash (S1-S5 shared pages, G gems, R runes, M materials).
 rh/lh right/left hand, 1/2 weapon set. m magic, r rare, c crafted, sup superior. ? some lines unread.
 @NAME is followed by the class and level. Sk skill levels, +skills from items included.
+Hard hard skill points, then the weapon set they were deduced with.
+Adv1/Adv2 advanced stats with weapon set 1/2: items, set bonuses, passives and item auras, no class aura.
+Adv! why the advanced stats cannot be worked out.
 Merc the mercenary's name, kind and level, then its gear.
 """
 
@@ -21,9 +24,53 @@ inventory = "I"
 cube = "C"
 mercenary = "Merc"
 
-# A character's skill levels.
+# A character's skill levels, hard skill points and advanced stats ("Adv" then the weapon set).
 [lines]
 skills = "Sk"
+hard = "Hard"
+figures = "Adv"
+failed = "Adv!"
+
+# Each weapon set's code, as the advanced stats name them.
+[sets]
+I = "1"
+II = "2"
+"I and II" = "1/2"
+
+# Each advanced stat's code, by its label in data/stats.toml.
+[figures]
+"Faster cast rate" = "fcr"
+"Faster hit recovery" = "fhr"
+"Increased attack speed" = "ias"
+"Faster run/walk" = "frw"
+"Skill attack speed" = "skillias"
+"Skill run speed" = "skillfrw"
+"Magic find" = "mf"
+"Gold find" = "gf"
+"Life leech" = "ll"
+"Mana leech" = "ml"
+"Crushing blow" = "cb"
+"Deadly strike" = "ds"
+"Open wounds" = "ow"
+"Fire resistance" = "fr"
+"Cold resistance" = "cr"
+"Lightning resistance" = "lr"
+"Poison resistance" = "pr"
+"Maximum fire resistance" = "maxfr"
+"Maximum cold resistance" = "maxcr"
+"Maximum lightning resistance" = "maxlr"
+"Maximum poison resistance" = "maxpr"
+"Fire absorb" = "fabs"
+"Fire absorb %" = "fabs%"
+"Cold absorb" = "cabs"
+"Cold absorb %" = "cabs%"
+"Lightning absorb" = "labs"
+"Lightning absorb %" = "labs%"
+"Magic absorb" = "mabs"
+"Magic absorb %" = "mabs%"
+"Damage reduced %" = "pdr"
+"Damage reduced" = "dr"
+"Magic damage reduced" = "mdr"
 
 [tabs]
 personal = "S"

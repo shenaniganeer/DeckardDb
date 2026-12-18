@@ -50,4 +50,5 @@ Besides the items (docs/capture.md), the store keeps, per account, realm and cha
   character's, under container `mercenary`, keyed by slot.
 
 The state file lists each under its own heading after the items, and the agent digest writes
-them after the character's name (wording in `src/deckard/data/digest.toml`).
+them after the character's name (wording in `src/deckard/data/digest.toml`). The advanced stats
+and hard skill points worked out from them follow (docs/stats.md, "Where the figures go").
