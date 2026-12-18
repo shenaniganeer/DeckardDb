@@ -61,11 +61,21 @@ truncates toward zero), `lvl`, `parN` (the row's `ParamN`), `lnXY` (`parX + (lvl
 `dmXY` (`parX + (parY-parX)*((110*lvl)//(lvl+6))//100`), `min`, `max` and `skill('Name'.blvl)`,
 the named skill's hard points. Anything else is refused, naming the skill.
 
+## Where the figures go
+
+`every_character` works out each stored character's figures with no class aura, since none is
+stored. The state file gives them under "Advanced stats" (one line per weapon set, non-zero
+figures only) and "Hard skill points" (with the weapon set they fit), and the agent digest as the
+`Hard`, `Adv1` and `Adv2` lines after the skill levels (codes in `src/deckard/data/digest.toml`).
+A character whose figures fail gets the failure in their place: "cannot be worked out" in the
+state file, `Adv!` in the digest. The state file is rewritten after every store change, so the
+figures follow each item read.
+
 ## Failures
 
 The totals fail, naming every item, for an item read before records kept their stat lines, an
 unidentified item, a line no game string writes, a line whose string several figures share, a
 set bonus that rolls a range or grows with level, and the one set piece whose bonuses depend on
 which other pieces are worn (Civerb's Ward). The figures also fail for a character with no stored
-skill tree, a named aura it has no hard points in, an item aura no class skill prints, and a calc
+character sheet or skill tree, a named aura it has no hard points in, an item aura no class skill prints, and a calc
 outside the terms above.

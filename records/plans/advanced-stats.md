@@ -145,7 +145,7 @@ them". Hard skill points moved here from the skill trees plan (user, 2026-12-17)
 
 ### 9. The chat sees the figures
 
-- **Status:** open
+- **Status:** done
 - **Intent:** the state file and the agent digest give each character's figures by weapon set
   and its hard skill points, as `deckard.stats.totals` gives them, and a character whose figures
   fail gives the failure in their place. Built ahead of phases 4, 5 and 8 (user, 2026-12-17);

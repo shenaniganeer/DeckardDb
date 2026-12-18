@@ -10,6 +10,7 @@ import ast
 import re
 import sys
 import tomllib
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -459,11 +460,18 @@ def skill_effects(hard: dict[str, int], bonus: dict[str, int], auras: dict[str, 
     return totals
 
 
+@dataclass(frozen=True)
+class Figures:
+    fit: str                        # the weapon set the hard points fit: "I", "II" or "I and II"
+    hard: dict[str, int]            # hard points by tree skill
+    sets: dict[str, dict[str, int]]  # each weapon set's figures, by label
+
+
 def totals(tabs: dict, levels: dict[str, tuple[str, int]], account: str, realm: str,
-           character: str, cls: str, aura: str | None = None) -> tuple[str, dict[str, dict[str, int]]]:
-    """(the weapon set the hard points fit, each weapon set's figures): the items' totals plus
-    the skills' effects at hard points and that set's +skills. `levels` is the character's entry
-    in `Store.skills()`, which must hold its tree."""
+           character: str, cls: str, aura: str | None = None) -> Figures:
+    """The hard points and each weapon set's figures: the items' totals plus the skills' effects
+    at hard points and that set's +skills. `levels` is the character's entry in `Store.skills()`,
+    which must hold its tree."""
     if not levels:
         raise StatsError(f"{character}'s skill tree is not stored; read it in the game first")
     fit, hard = hard_skills(tabs, levels, account, realm, character, cls)
@@ -473,7 +481,25 @@ def totals(tabs: dict, levels: dict[str, tuple[str, int]], account: str, realm: 
         skill = skill_effects(hard, item_skills(tabs, account, realm, character, cls, ws),
                               item_auras(tabs, account, realm, character, ws), aura)
         out[ws] = {k: figs[k] + skill[k] for k in figs}
-    return fit, out
+    return Figures(fit, hard, out)
+
+
+def of(tabs: dict, sheets: dict, trees: dict, key: tuple) -> Figures | StatsError:
+    """A stored character's figures with no class aura, or why they cannot be worked out. `key`
+    is (account, realm, character); `tabs`, `sheets` and `trees` are `Store.tabs()`, `.sheets()`
+    and `.skills()`."""
+    try:
+        if key not in sheets:
+            raise StatsError(f"{key[2]}'s character sheet is not stored; open it in the game")
+        return totals(tabs, trees.get(key, {}), *key, sheets[key][0])
+    except StatsError as e:
+        return e
+
+
+def every_character(tabs: dict, sheets: dict, trees: dict) -> dict[tuple, Figures | StatsError]:
+    """`of` for each stored character, by (account, realm, character)."""
+    keys = {k[:3] for k in tabs if k[2]} | set(sheets) | set(trees)
+    return {key: of(tabs, sheets, trees, key) for key in sorted(keys)}
 
 
 def main(argv=None) -> int:
@@ -497,15 +523,18 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 1
     try:
-        _, by_set = totals(tabs, trees.get(key, {}), *key, sheets[key][0], args.aura)
+        figs = totals(tabs, trees.get(key, {}), *key, sheets[key][0], args.aura)
     except StatsError as e:
         print(e, file=sys.stderr)
         return 1
+    by_set = figs.sets
     print(f"{args.character} ({account}, {realm})  weapon set " + "  ".join(WEAPON_SETS))
     for label in figures():
         values = [by_set[ws][label] for ws in WEAPON_SETS]
         if any(values):
             print(f"{label:<30}" + "".join(f"{v:>6}" for v in values))
+    print(f"Hard skill points (weapon set {figs.fit}): "
+          + ", ".join(f"{name} {n}" for name, n in figs.hard.items()))
     return 0
 
 

@@ -115,19 +115,19 @@ def _set(figs):
 
 def test_a_passive_skill_counts_at_its_level_for_the_weapon_set():
     one = {"Natural Resistance": ("Combat Masteries", 1)}
-    assert _set(stats.totals({}, one, *KEY, "Barbarian")[1]["I"]) == dict.fromkeys(RESISTS, 12)
+    assert _set(stats.totals({}, one, *KEY, "Barbarian").sets["I"]) == dict.fromkeys(RESISTS, 12)
     # 17 hard points and +3 from the amulet, in both weapon sets.
     tabs = _tabs(equipped=[("amulet", _magic("amu", "+3 to Natural Resistance (Barbarian Only)"))])
     twenty = {"Natural Resistance": ("Combat Masteries", 20)}
-    fit, by_set = stats.totals(tabs, twenty, *KEY, "Barbarian")
-    assert fit == "I and II"
-    assert _set(by_set["II"]) == dict.fromkeys(RESISTS, 67)
+    figs = stats.totals(tabs, twenty, *KEY, "Barbarian")
+    assert (figs.fit, figs.hard) == ("I and II", {"Natural Resistance": 17})
+    assert _set(figs.sets["II"]) == dict.fromkeys(RESISTS, 67)
 
 
 def test_a_class_aura_counts_only_when_named():
     pal = {"Salvation": ("Defensive Auras", 1)}
-    assert not any(stats.totals({}, pal, *KEY, "Paladin")[1]["I"].values())
-    named = stats.totals({}, pal, *KEY, "Paladin", aura="Salvation")[1]["I"]
+    assert not any(stats.totals({}, pal, *KEY, "Paladin").sets["I"].values())
+    named = stats.totals({}, pal, *KEY, "Paladin", aura="Salvation").sets["I"]
     assert _set(named) == {"Fire resistance": 60, "Cold resistance": 60, "Lightning resistance": 60}
     with pytest.raises(stats.StatsError, match="Might is not an aura the character has"):
         stats.totals({}, pal, *KEY, "Paladin", aura="Might")
@@ -135,7 +135,7 @@ def test_a_class_aura_counts_only_when_named():
 
 def test_a_resist_aura_raises_maximum_resistance_by_its_hard_points():
     pal = {"Resist Fire": ("Defensive Auras", 6)}
-    assert _set(stats.totals({}, pal, *KEY, "Paladin")[1]["I"]) == {"Maximum fire resistance": 3}
+    assert _set(stats.totals({}, pal, *KEY, "Paladin").sets["I"]) == {"Maximum fire resistance": 3}
 
 
 NECRO_ONE = {"Bone Spear": ("Poison and Bone", 1)}
@@ -143,18 +143,18 @@ NECRO_ONE = {"Bone Spear": ("Poison and Bone", 1)}
 
 def test_an_item_aura_counts_when_it_acts_on_the_player():
     fanatic = _tabs(equipped=[("right hand I", _magic("wnd", "Level 1 Fanaticism Aura When Equipped"))])
-    fit, by_set = stats.totals(fanatic, NECRO_ONE, *KEY, "Necromancer")
+    by_set = stats.totals(fanatic, NECRO_ONE, *KEY, "Necromancer").sets
     assert _set(by_set["I"]) == {"Skill attack speed": 14}
     assert not any(by_set["II"].values())
     conviction = _tabs(equipped=[("amulet", _magic("amu", "Level 9 Conviction Aura When Equipped"))])
-    assert not any(stats.totals(conviction, NECRO_ONE, *KEY, "Necromancer")[1]["I"].values())
+    assert not any(stats.totals(conviction, NECRO_ONE, *KEY, "Necromancer").sets["I"].values())
 
 
 def test_one_aura_from_two_sources_counts_once_at_the_higher_level():
     tabs = _tabs(equipped=[("amulet", _magic("amu", "Level 1 Salvation Aura When Equipped")),
                            ("right ring", _magic("rin", "Level 20 Salvation Aura When Equipped"))])
     pal = {"Salvation": ("Defensive Auras", 1)}
-    figs = stats.totals(tabs, pal, *KEY, "Paladin", aura="Salvation")[1]["I"]
+    figs = stats.totals(tabs, pal, *KEY, "Paladin", aura="Salvation").sets["I"]
     # dm34 at level 20: 50 + 70 * ((110 * 20) // 26) // 100 = 108.
     assert figs["Fire resistance"] == 108
 
