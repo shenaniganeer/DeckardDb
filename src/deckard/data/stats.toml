@@ -1,11 +1,13 @@
 # The advanced stats `deckard.stats` totals: each figure's label, as printed, and the
-# itemstatcost stats that add into it (docs/stats.md).
+# itemstatcost stats that add into it, from item lines or skill effects (docs/stats.md).
 
 [figures]
 "Faster cast rate" = ["item_fastercastrate"]
 "Faster hit recovery" = ["item_fastergethitrate"]
 "Increased attack speed" = ["item_fasterattackrate"]
 "Faster run/walk" = ["item_fastermovevelocity"]
+"Skill attack speed" = ["attackrate"]
+"Skill run speed" = ["velocitypercent"]
 "Magic find" = ["item_magicbonus", "item_find_magic_perlevel"]
 "Gold find" = ["item_goldbonus", "item_find_gold_perlevel"]
 "Life leech" = ["lifedrainmindam"]
